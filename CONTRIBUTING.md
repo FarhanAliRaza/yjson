@@ -106,6 +106,26 @@ for v in 3.11 3.12 3.13 3.14 3.15; do
 done
 ```
 
+## The Rust build
+
+`rust/` builds the same module from Rust in place of the two Mojo sources. It uses the C
+files of `src/` as they are. It needs cargo and a C compiler, and no Mojo compiler:
+
+```bash
+PYTHON=.venv-bench/bin/python rust/build.sh   # -> build/rust/yjson<EXT_SUFFIX>
+```
+
+Each check above runs on the Rust build when `build/rust` is on the module path and `build/`
+has no Mojo build:
+
+```bash
+PYTHONPATH=build/rust .venv-bench/bin/python tests/check_features.py
+```
+
+`tests/check_rust.py` and `tests/check_rust_loads.py` load the Mojo build and the Rust build
+in one process and compare them: the same bytes, the same objects and the same errors.
+[`rust/README.md`](rust/README.md) has the layout of the crate and the other commands.
+
 ## Benchmarks
 
 Build first and fetch the corpus. Every script compares against orjson;
@@ -169,6 +189,10 @@ wheel it runs `check_features.py`, `check_decoder.py`, `check_typed_loads.py`, `
 test suite, and `check_correctness.py` and `check_loads.py` on the corpus. A separate job
 benchmarks against orjson on CPython 3.13 and writes the tables to the run summary; shared
 runners are noisy, so it never fails the build.
+
+The `rust` job builds the module from `rust/` for each CPython version. It compares that
+build with the Mojo wheel (`check_rust.py`, `check_rust_loads.py`) and runs the same checks
+on it. On CPython 3.13 it also runs `cargo fmt --check` and `cargo clippy`.
 
 ## Releasing
 

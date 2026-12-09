@@ -149,6 +149,60 @@ jobs:
         # The intended differences are strict expected failures (tests/suite/conftest.py).
         run: .venv/bin/python -m pytest tests/suite -q -p no:cacheprovider
 
+  rust:
+    # rust/ builds the same module from Rust in place of the Mojo sources. The Mojo wheel is
+    # the reference: the two builds load in one process and must give the same results.
+    name: Rust build (CPython ${{ matrix.python }})
+    needs: [wheels, corpus]
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        python: ["3.11", "3.12", "3.13", "3.14", "3.15"]
+    steps:
+      - uses: actions/checkout@v7
+      - uses: astral-sh/setup-uv@v7
+        with:
+          enable-cache: true
+          python-version: ${{ matrix.python }}
+      - uses: actions/download-artifact@v8
+        with:
+          name: wheel-cp${{ matrix.python }}
+          path: wheelhouse
+      - uses: actions/download-artifact@v8
+        with:
+          name: jsonexamples
+          path: build/jsonexamples
+      - name: Install the Mojo wheel and the test dependencies
+        run: |
+          uv sync --locked --only-group test
+          uv pip install wheelhouse/*.whl -r tests/suite/requirements.txt
+      - name: Lint
+        if: matrix.python == '3.13'
+        working-directory: rust
+        run: |
+          cargo fmt --check
+          PYO3_PYTHON="$GITHUB_WORKSPACE/.venv/bin/python" cargo clippy --release -- -D warnings
+      - name: Build the module from Rust
+        run: PYTHON=.venv/bin/python rust/build.sh
+      - name: The same results as the Mojo wheel
+        run: |
+          .venv/bin/python tests/check_rust.py build/jsonexamples
+          .venv/bin/python tests/check_rust_loads.py build/jsonexamples
+      - name: The checks of the repository on the Rust build
+        # build/ has no Mojo build here, so build/rust comes before the installed wheel.
+        env:
+          PYTHONPATH: build/rust
+        run: |
+          .venv/bin/python -c "import yjson; assert '/build/rust/' in yjson.__file__, yjson.__file__"
+          .venv/bin/python tests/check_features.py
+          .venv/bin/python tests/check_correctness.py build/jsonexamples
+          .venv/bin/python tests/check_loads.py build/jsonexamples
+          .venv/bin/python tests/check_decoder.py
+          .venv/bin/python tests/check_typed_loads.py
+          .venv/bin/python examples/usage.py
+          .venv/bin/python -m pytest tests/suite -q -p no:cacheprovider
+
   benchmarks:
     name: Benchmarks (CPython 3.13, informational)
     needs: [wheels, corpus]

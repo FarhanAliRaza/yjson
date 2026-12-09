@@ -6,10 +6,9 @@ C files stay as they are. The Mojo build is still the released one.
 
 ## Status
 
-The serializer is complete: `dumps` and `dumps_socket` give the same bytes and the same
-errors as the Mojo build. The parser is not in this crate yet: `loads` raises
-`NotImplementedError`, and `tests/check_rust_loads.py` and `bench/bench_rust_loads.py` come
-with it.
+The port is complete. `dumps`, `dumps_socket`, `loads` and `loads(type=...)` give the same
+results and the same errors as the Mojo build. The checks of the repository and orjson's
+test suite pass on the Rust build for CPython 3.11 to 3.15.
 
 ## Layout
 
