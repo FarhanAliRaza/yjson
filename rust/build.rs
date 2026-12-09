@@ -8,7 +8,9 @@
 use std::{env, fs, path::PathBuf, process::Command};
 
 fn main() {
-    for file in ["layout_probe.c", "python_api.c", "decoder_api.c", "decoder_api.h", "decoder_powers.c", "decoder_powers.h"] {
+    for file in
+        ["layout_probe.c", "python_api.c", "decoder_api.c", "decoder_api.h", "decoder_powers.c", "decoder_powers.h"]
+    {
         println!("cargo:rerun-if-changed=../src/{file}");
     }
     println!("cargo:rerun-if-changed=../pyproject.toml");
