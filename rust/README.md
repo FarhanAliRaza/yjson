@@ -12,7 +12,6 @@ bytes and the same errors as `yjson.dumps`.
 
 Not ported yet:
 
-- The Mojo float writer. The `zmij` crate formats floats, with the same output.
 - The batched writers for lists of numbers.
 - Options, `default`, dataclasses, `datetime`, `UUID`, `Enum`, NumPy and `Fragment`.
 - `dumps_socket` and `loads`.
@@ -27,4 +26,5 @@ taskset -c 2 .venv-bench/bin/python bench/bench_rust.py
 
 `build.rs` compiles `src/layout_probe.c` with the headers of the target interpreter, as
 `build.sh` does for Mojo. The module checks the offsets against live objects at import.
-An x86-64 build uses AVX2 for the string scan. Other targets use a scalar scan for now.
+An x86-64 build uses AVX2 for the string scan and the float writer. Other targets use a
+scalar scan and the `zmij` crate for now, with the same output.

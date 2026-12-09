@@ -15,6 +15,8 @@ use pyo3_ffi as ffi;
 mod layout {
     include!(concat!(env!("OUT_DIR"), "/layout.rs"));
 }
+mod float;
+mod float_tables;
 mod ser;
 
 use ser::{Buf, Ctx};

@@ -1,9 +1,9 @@
 //! The compact writers of `src/yjson.mojo`, ported one for one.
 //!
 //! Ported: the output buffer, strings, integers, `ser_list`, `ser_dict_items`
-//! and `ser_value` for the default options. Not ported yet: the numeric list
-//! batches, the Mojo float writer (the `zmij` crate formats floats here),
-//! options, `default`, dataclasses, datetime, UUID, Enum, NumPy, `Fragment`.
+//! and `ser_value` for the default options. `float.rs` has the float writer.
+//! Not ported yet: the numeric list batches, options, `default`, dataclasses,
+//! datetime, UUID, Enum, NumPy, `Fragment`.
 //!
 //! Each function reads CPython objects at the offsets `build.rs` probes. The
 //! module checks them against live objects at import.
@@ -11,6 +11,7 @@
 use core::ffi::{c_char, c_int};
 use pyo3_ffi as ffi;
 
+use crate::float::float_bits_at;
 use crate::layout::*;
 
 extern "C" {
@@ -34,7 +35,7 @@ pub const ERR_MUTATED: u32 = 8;
 
 #[cold]
 #[inline(never)]
-fn cold() {}
+pub(crate) fn cold() {}
 
 #[inline(always)]
 fn likely(b: bool) -> bool {
@@ -521,7 +522,7 @@ unsafe fn table_write4(dst: *mut u8, n: usize, val: u32) -> usize {
 /// grow those loops. yyjson's split: the high part through the branchy small
 /// writer, the low 8 digits through two-digit table stores.
 #[inline(never)]
-unsafe fn put_u64(dst: *mut u8, n: usize, v: u64) -> usize {
+pub(crate) unsafe fn put_u64(dst: *mut u8, n: usize, v: u64) -> usize {
     if v < 100_000_000 {
         return ia_write8(dst, n, v as u32);
     }
@@ -611,29 +612,6 @@ unsafe fn write_long_int(b: &mut Buf, o: usize, tag: usize) -> bool {
 }
 
 // ---------------- floats ----------------
-
-/// Writes the shortest round-trip text of a float and returns its length (at
-/// most 24 bytes). The Mojo float writer is not ported yet; `zmij` is the
-/// same algorithm.
-#[inline(never)]
-unsafe fn float_bits_at(dst: *mut u8, bits: u64) -> usize {
-    let value = f64::from_bits(bits);
-    if unlikely(!value.is_finite()) {
-        let text: &[u8] = if value.is_nan() {
-            b"NaN"
-        } else if value > 0.0 {
-            b"Infinity"
-        } else {
-            b"-Infinity"
-        };
-        core::ptr::copy_nonoverlapping(text.as_ptr(), dst, text.len());
-        return text.len();
-    }
-    let mut buffer = zmij::Buffer::new();
-    let text = buffer.format_finite(value);
-    core::ptr::copy_nonoverlapping(text.as_ptr(), dst, text.len());
-    text.len()
-}
 
 #[inline(always)]
 unsafe fn float_at(dst: *mut u8, o: usize) -> usize {
@@ -1059,7 +1037,7 @@ pub unsafe fn ser_value(b: &mut Buf, ctx: &Ctx, o: usize, depth: usize) -> bool 
         return write_int(b, o);
     }
     if t == ctx.t_float {
-        b.ensure(40);
+        b.ensure(96);
         b.len += float_at(b.p.add(b.len), o);
         return true;
     }

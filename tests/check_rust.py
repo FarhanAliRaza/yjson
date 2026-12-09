@@ -73,7 +73,7 @@ def main():
     rng = random.Random(20260)
     for _ in range(20000):
         same(random_value(rng))
-    # Floats: the port formats them with the zmij crate, Mojo with its own writer.
+    # Floats: random bit patterns, then each decimal exponent.
     for _ in range(200000):
         same(struct.unpack("<d", struct.pack("<Q", rng.getrandbits(64)))[0])
     for exponent in range(-330, 310):
