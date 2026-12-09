@@ -17,6 +17,9 @@ use crate::layout::*;
 extern "C" {
     /// Not exported by pyo3-ffi. CPython keeps it for extension modules.
     fn _PyBytes_Resize(bytes: *mut *mut ffi::PyObject, size: isize) -> c_int;
+    // ../../src/python_api.c: one 2 KB buffer for small results, busy during a call.
+    fn yjson_scratch_acquire() -> usize;
+    fn yjson_scratch_release();
 }
 
 const STR_COMPACT: u32 = 0x20;
@@ -121,11 +124,6 @@ unsafe fn bytes_data(o: usize) -> *mut u8 {
 
 // ---------------- output buffer: writes into a bytes object, no final copy ----------------
 
-/// A small result uses this buffer and is copied once. The 256 spare bytes
-/// take the fixed-width stores the writers make past the end.
-static mut SCRATCH: [u8; SCRATCH_CAP + 256] = [0; SCRATCH_CAP + 256];
-static mut SCRATCH_BUSY: bool = false;
-
 pub struct Buf {
     /// The bytes object, or 0 while the scratch buffer holds the output.
     pub obj: usize,
@@ -138,9 +136,9 @@ pub struct Buf {
 impl Buf {
     #[inline(always)]
     pub unsafe fn new(cap: usize) -> Buf {
-        if !SCRATCH_BUSY {
-            SCRATCH_BUSY = true;
-            return Buf { obj: 0, p: (&raw mut SCRATCH).cast(), len: 0, cap: SCRATCH_CAP, err: 0 };
+        let scratch = yjson_scratch_acquire();
+        if scratch != 0 {
+            return Buf { obj: 0, p: scratch as *mut u8, len: 0, cap: SCRATCH_CAP, err: 0 };
         }
         let obj = ffi::PyBytes_FromStringAndSize(core::ptr::null(), cap as isize) as usize;
         if obj == 0 {
@@ -172,7 +170,7 @@ impl Buf {
             }
             let dst = bytes_data(no);
             core::ptr::copy_nonoverlapping(self.p, dst, self.len);
-            SCRATCH_BUSY = false;
+            yjson_scratch_release();
             self.obj = no;
             self.p = dst;
             self.cap = nc;
@@ -191,7 +189,7 @@ impl Buf {
     pub unsafe fn finish(self) -> *mut ffi::PyObject {
         if self.obj == 0 {
             let copied = ffi::PyBytes_FromStringAndSize(self.p as *const c_char, self.len as isize);
-            SCRATCH_BUSY = false;
+            yjson_scratch_release();
             return copied;
         }
         if self.cap >= 1 << 20 {
@@ -212,7 +210,7 @@ impl Buf {
     /// Releases the buffer after a failed call.
     pub unsafe fn discard(self) {
         if self.obj == 0 {
-            SCRATCH_BUSY = false;
+            yjson_scratch_release();
         } else {
             ffi::Py_DecRef(self.obj as *mut ffi::PyObject);
         }
@@ -1077,79 +1075,4 @@ unsafe fn unported(b: &mut Buf, t: usize) -> bool {
         rdb(t, TP_NAME) as *const c_char,
     );
     false
-}
-
-/// Sets the Python error of a failed call, as `yjson_error` and `wrap_error`
-/// of `src/python_api.c` do. An error that is not a `TypeError` (a str with a
-/// lone surrogate raises `UnicodeEncodeError`) becomes a `TypeError` with the
-/// same text and the first error as its cause.
-pub unsafe fn raise(code: u32) {
-    if ffi::PyErr_Occurred().is_null() {
-        let message = match code {
-            ERR_RECURSION => c"Recursion limit exceeded",
-            ERR_KEY => c"Dict key must be str",
-            ERR_TYPE => c"Unsupported type",
-            ERR_MUTATED => c"Dictionary changed during serialization",
-            _ => c"Integer exceeds 64-bit range or invalid UTF-8 string",
-        };
-        ffi::PyErr_SetString(ffi::PyExc_TypeError, message.as_ptr());
-        return;
-    }
-    for kept in [ffi::PyExc_TypeError, ffi::PyExc_MemoryError, ffi::PyExc_KeyboardInterrupt, ffi::PyExc_SystemExit] {
-        if ffi::PyErr_ExceptionMatches(kept) != 0 {
-            return;
-        }
-    }
-    let value = ffi::PyErr_GetRaisedException();
-    let message = ffi::PyObject_Str(value);
-    let error = if message.is_null() {
-        core::ptr::null_mut()
-    } else {
-        ffi::PyObject_CallOneArg(ffi::PyExc_TypeError, message)
-    };
-    ffi::Py_XDECREF(message);
-    if error.is_null() {
-        ffi::Py_DecRef(value);
-        return;
-    }
-    ffi::PyException_SetCause(error, value); // takes the reference to value
-    ffi::PyErr_SetObject(ffi::PyExc_TypeError, error);
-    ffi::Py_DecRef(error);
-}
-
-/// Compares the probed offsets with live objects. A mismatch means this build
-/// does not fit the interpreter, and the import must fail.
-pub unsafe fn layout_matches(ctx: &Ctx) -> bool {
-    let mut ok = true;
-    let text = ffi::PyUnicode_FromString(c"yjson".as_ptr()) as usize;
-    let number = ffi::PyLong_FromLong(-12345) as usize;
-    let real = ffi::PyFloat_FromDouble(1.5) as usize;
-    let list = ffi::PyList_New(1) as usize;
-    let tuple = ffi::PyTuple_New(1) as usize;
-    let dict = ffi::PyDict_New() as usize;
-    if text == 0 || number == 0 || real == 0 || list == 0 || tuple == 0 || dict == 0 {
-        return false;
-    }
-    ffi::PyList_SetItem(list as *mut _, 0, ffi::Py_NewRef(ffi::Py_None()));
-    ffi::PyTuple_SetItem(tuple as *mut _, 0, ffi::Py_NewRef(ffi::Py_None()));
-    let stored = ffi::PyDict_SetItem(dict as *mut _, text as *mut _, number as *mut _) as c_int;
-    ok &= stored == 0;
-    ok &= ob_type(text) == ctx.t_str && ob_type(number) == ctx.t_int && ob_type(real) == ctx.t_float;
-    let (src, size) = str_src(text);
-    ok &= src == text + STR_ASCII_DATA && size == 5;
-    ok &= core::slice::from_raw_parts(src as *const u8, 5) == b"yjson";
-    ok &= long_tag(number) >> 3 == 1 && long_tag(number) & 3 == 2 && *long_digits(number) == 12345;
-    ok &= float_bits(real) == 1.5f64.to_bits();
-    ok &= ob_size(list) == 1 && rdi(list_items(list), 0) == ctx.none_addr;
-    ok &= ob_size(tuple) == 1 && rdi(tuple_items(tuple), 0) == ctx.none_addr;
-    ok &= ob_size(dict) == 1;
-    let mut walk = DictWalk::new(dict, dict_keys(dict));
-    let entry = walk.next();
-    ok &= entry != 0 && rdb(entry, 0) == text && rdb(entry, 8) == number && walk.next() == 0;
-    ok &= rdb(ctx.t_int, TP_FLAGS) & FLAG_LONG_SUBCLASS != 0;
-    ok &= rdb(ctx.t_str, TP_FLAGS) & FLAG_UNICODE_SUBCLASS != 0;
-    for object in [text, number, real, list, tuple, dict] {
-        ffi::Py_DecRef(object as *mut ffi::PyObject);
-    }
-    ok
 }

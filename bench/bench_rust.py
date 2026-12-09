@@ -1,16 +1,16 @@
-"""The Rust port against the Mojo serializer and orjson, on the shapes the port covers.
+"""The Rust build against the Mojo build and orjson.
 
-Build the port first: rust/build.sh. The variants run in alternating rounds
+Build the Rust module first: rust/build.sh. The variants run in alternating rounds
 and the fastest round counts. Pin the process to one core: taskset -c 2.
 """
 import sys
 import time
 from pathlib import Path
 
-sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "build"))
+sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "tests"))
 import orjson
-import yjson
-import yjson_rs
+from side_by_side import mojo as yjson
+from side_by_side import rust as yjson_rs
 
 
 def row(index):

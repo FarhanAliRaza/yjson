@@ -1,17 +1,21 @@
 [package]
-name = "yjson-rs"
+name = "yjson"
 version = "0.0.0"
 edition = "2021"
 publish = false
-description = "Rust port of the yjson serializer (in progress)"
+description = "The yjson serializer and parser. The Python binding is the C code of ../src."
+build = "build.rs"
 
 [lib]
-name = "yjson_rs"
+name = "yjson"
 crate-type = ["cdylib"]
 
 [dependencies]
 pyo3-ffi = { version = "0.30", features = ["extension-module"] }
 zmij = "1"
+
+[build-dependencies]
+cc = "1"
 
 [profile.release]
 opt-level = 3

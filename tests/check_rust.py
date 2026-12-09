@@ -1,7 +1,7 @@
-"""The Rust port against the Mojo serializer: the same bytes, the same errors.
+"""The Rust build against the Mojo build: the same bytes, the same errors.
 
-Build the port first: rust/build.sh. Give the corpus directory as an argument
-to compare its documents too (tools/fetch_corpus.py downloads it).
+Build the Rust module first: rust/build.sh. Give the corpus directory as an
+argument to compare its documents too (tools/fetch_corpus.py downloads it).
 """
 import json
 import math
@@ -10,9 +10,9 @@ import struct
 import sys
 from pathlib import Path
 
-sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "build"))
-import yjson
-import yjson_rs
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+from side_by_side import mojo as yjson
+from side_by_side import rust as yjson_rs
 
 
 def same(value):
