@@ -1368,6 +1368,9 @@ def ser_special[NONSTR: Bool, SORT: Bool, SOCKET: Bool, INDENT: Bool, SUBCLASS: 
         if P8(unsafe_from_address=o + DT_HASTZ)[] != 0:
             tz = rdb(o, DT_TZINFO)
         if tz != 0 and tz != ctx.utc_addr and tz != ctx.none_addr:
+            # The zone is Python code. It can release the containers: pin them.
+            if external_call["yjson_pin_ancestors", Int32](cp[].request, cp[].ancestors, depth) == 0:
+                return -1
             bp[].ensure(48)
             var size = external_call["yjson_tz_datetime_text", Int32](ctx.request, o, Int(bp[].p + bp[].len))
             if size < 0:
@@ -1568,6 +1571,9 @@ def ser_dataclass_fields[NONSTR: Bool, SORT: Bool, SOCKET: Bool, INDENT: Bool, o
                 return False
             external_call["Py_IncRef", NoneType](v)
         else:
+            # The getter is Python code. It can release the containers: pin them.
+            if external_call["yjson_pin_ancestors", Int32](cp[].request, cp[].ancestors, depth) == 0:
+                return False
             v = external_call["PyObject_GetAttr", Int](o, k)
             if v == 0:
                 return False

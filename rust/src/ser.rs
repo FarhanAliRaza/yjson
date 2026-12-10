@@ -948,6 +948,10 @@ unsafe fn ser_special<
             tz = rdb(o, DT_TZINFO);
         }
         if tz != 0 && tz != ctx.utc_addr && tz != ctx.none_addr {
+            // The zone is Python code. It can release the containers: pin them.
+            if yjson_pin_ancestors(ctx.request, ctx.ancestors, depth as c_long) == 0 {
+                return -1;
+            }
             b.ensure(48);
             let size = yjson_tz_datetime_text(ctx.request, o, b.p.add(b.len));
             if size < 0 {
@@ -1197,6 +1201,10 @@ unsafe fn ser_dataclass_fields<const NONSTR: bool, const SORT: bool, const SOCKE
             }
             ffi::Py_IncRef(v as *mut ffi::PyObject);
         } else {
+            // The getter is Python code. It can release the containers: pin them.
+            if yjson_pin_ancestors(ctx.request, ctx.ancestors, depth as c_long) == 0 {
+                return false;
+            }
             v = ffi::PyObject_GetAttr(o as *mut ffi::PyObject, k as *mut ffi::PyObject) as usize;
             if v == 0 {
                 return false;

@@ -143,6 +143,10 @@ jobs:
         run: .venv/bin/python tests/check_decoder.py
       - name: loads(type=...)
         run: .venv/bin/python tests/check_typed_loads.py
+      - name: Key cache of loads
+        run: .venv/bin/python tests/check_key_cache.py
+      - name: Callbacks that change the data
+        run: .venv/bin/python tests/check_mutation.py
       - name: Example
         run: .venv/bin/python examples/usage.py
       - name: orjson's test suite
@@ -200,6 +204,8 @@ jobs:
           .venv/bin/python tests/check_loads.py build/jsonexamples
           .venv/bin/python tests/check_decoder.py
           .venv/bin/python tests/check_typed_loads.py
+          .venv/bin/python tests/check_key_cache.py
+          .venv/bin/python tests/check_mutation.py
           .venv/bin/python examples/usage.py
           .venv/bin/python -m pytest tests/suite -q -p no:cacheprovider
 

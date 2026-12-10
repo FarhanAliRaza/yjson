@@ -1685,9 +1685,39 @@ uintptr_t yjson_dict_records(uintptr_t request_ptr, uintptr_t object, int sort, 
             if (!value) continue;
         }
         DictRecord *record = items + filled;
-        int ok = PyUnicode_Check(key) ? str_key_record(request, key, record)
-            : nonstr ? nonstr_key_record(request, key, record, arena, &arena_used)
-            : (PyErr_SetString(PyExc_TypeError, "Dict key must be str"), 0);
+        int ok;
+        if (PyUnicode_Check(key)) {
+            ok = str_key_record(request, key, record);
+        } else if (!nonstr) {
+            PyErr_SetString(PyExc_TypeError, "Dict key must be str");
+            ok = 0;
+        } else {
+            /* The conversion of a key can run Python code (an enum value, a
+               tzinfo), and that code can change this dict. Own the entry for
+               the call. Stop when the dict has changed: the entry pointers
+               are then stale. */
+            Py_INCREF(key);
+            Py_INCREF(value);
+            ok = nonstr_key_record(request, key, record, arena, &arena_used);
+            Py_DECREF(key);
+            int changed = dict->ma_keys != keys || keys->dk_nentries != nentries || PyDict_GET_SIZE((PyObject *)dict) != count
+                || (dict->ma_values != NULL) != split;
+            if (ok && changed) {
+                Py_DECREF(record->key);
+                PyErr_SetString(PyExc_TypeError, "Dictionary changed during serialization");
+                ok = 0;
+            }
+            if (ok) {
+                /* A new key table can have the address of the old one: read its layout again. */
+                general = keys->dk_kind == DICT_KEYS_GENERAL;
+                entries = general ? DK_ENTRIES(keys) : NULL;
+                uentries = general ? NULL : DK_UNICODE_ENTRIES(keys);
+                record->value = value;  /* the reference from above */
+                filled++;
+                continue;
+            }
+            Py_DECREF(value);
+        }
         if (!ok) {
             release_records(items, filled, arena, storage);
             return 0;

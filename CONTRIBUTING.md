@@ -81,6 +81,18 @@ error, and memory use:
 .venv-bench/bin/python tests/check_typed_loads.py
 ```
 
+`check_key_cache.py` and `check_mutation.py` are the memory safety checks. The first one gives
+`loads` keys that have the same hash as a cached key, and keys that share a cache slot. Each
+result must be equal to the result of the `json` module. The second one changes a list or a
+dict from Python code that runs inside `dumps`: a `tzinfo`, an enum `value` property,
+`__getattribute__`, `default` and `classify`. Each case runs in its own process with the debug
+allocator of CPython. A crash or a wrong key is a failure:
+
+```bash
+.venv-bench/bin/python tests/check_key_cache.py
+.venv-bench/bin/python tests/check_mutation.py
+```
+
 `tests/suite/` holds orjson 3.12.0's own test suite, run against yjson (see
 [`THIRD_PARTY_NOTICES.md`](THIRD_PARTY_NOTICES.md)):
 
@@ -185,7 +197,8 @@ PATH="$PWD/.venv-tools/bin:$PATH" auditwheel repair --ldpaths "$MOJO_LIB" \
 [`.github/workflows/ci.yml`](.github/workflows/ci.yml) runs on every push to `main` and on
 every pull request. It builds the sdist, builds and repairs one wheel per CPython version
 from that sdist, and installs each wheel into a clean environment. Against each installed
-wheel it runs `check_features.py`, `check_decoder.py`, `check_typed_loads.py`, `examples/usage.py`, orjson's
+wheel it runs `check_features.py`, `check_decoder.py`, `check_typed_loads.py`, `check_key_cache.py`,
+`check_mutation.py`, `examples/usage.py`, orjson's
 test suite, and `check_correctness.py` and `check_loads.py` on the corpus. A separate job
 benchmarks against orjson on CPython 3.13 and writes the tables to the run summary; shared
 runners are noisy, so it never fails the build.
