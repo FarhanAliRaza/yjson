@@ -1,6 +1,6 @@
 /* yjson.loads: a strict JSON parser that builds Python objects directly.
 
-   This file is independent of the encoder (src/yjson.mojo and src/python_api.c):
+   This file is independent of the encoder (rust/src/ser.rs and src/python_api.c):
    it shares no code or state with dumps, and yjson_install only registers the
    function it exports.
 

@@ -1,11 +1,11 @@
 //! The parser of `loads`: strict JSON to Python objects, and to dataclasses.
 //!
-//! A translation of `src/decoder.mojo`, function by function. The C code of
-//! `../../src/decoder_api.c` calls the four `yjson_mojo_*` entry points. It
-//! owns the Python binding, the annotation plans and the error messages.
+//! The C code of `../../src/decoder_api.c` calls the four `yjson_parser_*`
+//! entry points. It owns the Python binding, the annotation plans and the
+//! error messages.
 //!
-//! Each address is an `isize`, as in the source. The input buffer ends with a
-//! NUL byte at `end`. The number parser reads to that byte with no length check.
+//! Each address is an `isize`. The input buffer ends with a NUL byte at `end`.
+//! The number parser reads to that byte with no length check.
 //! A function that returns 0 has set `Parser::err`, or a Python exception.
 
 use core::ffi::{c_char, c_int, c_void};
@@ -25,7 +25,7 @@ extern "C" {
     fn yjson_decoder_is_int(value: isize) -> c_int;
     fn yjson_decoder_post_init(obj: isize) -> isize;
     // ../../src/decoder_powers.c: the Eisel-Lemire table, two words for each power.
-    fn yjson_mojo_powers_table() -> *const u64;
+    fn yjson_powers_table() -> *const u64;
     // libc
     fn malloc(size: usize) -> *mut c_void;
     fn realloc(block: *mut c_void, size: usize) -> *mut c_void;
@@ -138,7 +138,7 @@ static POW10: [u64; 20] = {
     table
 };
 
-/// The state that all calls share. `yjson_mojo_init` makes it.
+/// The state that all calls share. `yjson_parser_init` makes it.
 struct Ctx {
     /// The cached key strings, or 0. The cache owns one reference to each.
     key_cache: [isize; SLOTS],
@@ -1969,7 +1969,7 @@ unsafe fn parse_typed(p: &mut Parser, plan: isize) -> isize {
 
 /// Makes the shared state. Returns its address, or 0 when there is no memory.
 #[no_mangle]
-pub unsafe extern "C" fn yjson_mojo_init(py_true: isize, py_false: isize, py_none: isize) -> isize {
+pub unsafe extern "C" fn yjson_parser_init(py_true: isize, py_false: isize, py_none: isize) -> isize {
     let ctx = malloc(size_of::<Ctx>()) as *mut Ctx;
     if ctx.is_null() {
         return 0;
@@ -1980,13 +1980,13 @@ pub unsafe extern "C" fn yjson_mojo_init(py_true: isize, py_false: isize, py_non
     (*ctx).py_true = py_true;
     (*ctx).py_false = py_false;
     (*ctx).py_none = py_none;
-    (*ctx).powers = yjson_mojo_powers_table();
+    (*ctx).powers = yjson_powers_table();
     ctx as isize
 }
 
 /// Releases the cached keys and the shared state.
 #[no_mangle]
-pub unsafe extern "C" fn yjson_mojo_destroy(address: isize) {
+pub unsafe extern "C" fn yjson_parser_destroy(address: isize) {
     let ctx = address as *mut Ctx;
     for i in 0..SLOTS {
         let key = (*ctx).key_cache[i];
@@ -2048,14 +2048,14 @@ unsafe fn loads_impl<const TYPED: bool>(ctx: isize, data: isize, length: isize, 
 
 /// `loads(data)`. `err_out` has space for two words.
 #[no_mangle]
-pub unsafe extern "C" fn yjson_mojo_loads(ctx: isize, data: isize, length: isize, err_out: isize) -> isize {
+pub unsafe extern "C" fn yjson_parser_loads(ctx: isize, data: isize, length: isize, err_out: isize) -> isize {
     loads_impl::<false>(ctx, data, length, 0, err_out)
 }
 
 /// `loads(data, type=...)`. `plan` is the `Plan` of the annotation, or 0 for
 /// no type. `err_out` has space for four words.
 #[no_mangle]
-pub unsafe extern "C" fn yjson_mojo_loads_typed(
+pub unsafe extern "C" fn yjson_parser_loads_typed(
     ctx: isize,
     data: isize,
     length: isize,

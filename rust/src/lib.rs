@@ -3,7 +3,7 @@
 //! `python_api.c` and `decoder_api.c` own the Python binding: argument
 //! parsing, callbacks, errors and the typed-decoding plans. This crate has the
 //! loops: `yjson_encode` for `dumps` and `dumps_socket`, and the
-//! `yjson_mojo_*` entry points for `loads`.
+//! `yjson_parser_*` entry points for `loads`.
 #![allow(clippy::missing_safety_doc, clippy::too_many_arguments, clippy::needless_range_loop)]
 
 use core::ffi::{c_int, c_long};
@@ -38,7 +38,6 @@ const SOCKET: usize = 65536;
 
 extern "C" {
     fn yjson_check_runtime() -> c_int;
-    fn yjson_null() -> *mut ffi::PyObject;
     fn yjson_install(module: usize, context: usize) -> c_int;
     fn yjson_error(code: c_int);
     fn yjson_special_types(which: c_int) -> usize;
@@ -122,11 +121,11 @@ static mut MODULE: ffi::PyModuleDef = ffi::PyModuleDef {
 #[no_mangle]
 pub unsafe extern "C" fn PyInit_yjson() -> *mut ffi::PyObject {
     if yjson_check_runtime() == 0 {
-        return yjson_null();
+        return null_mut();
     }
     let module = ffi::PyModule_Create(addr_of_mut!(MODULE));
     if module.is_null() {
-        return yjson_null();
+        return null_mut();
     }
     // The context and the key cache live for the life of the process: the
     // module is never unloaded.
@@ -155,7 +154,7 @@ pub unsafe extern "C" fn PyInit_yjson() -> *mut ffi::PyObject {
     });
     if yjson_install(module as usize, context as usize) != 0 {
         ffi::Py_DecRef(module);
-        return yjson_null();
+        return null_mut();
     }
     // After `yjson_install`: the C code has the datetime C API and the uuid module.
     (*context).t_datetime = yjson_special_types(0);

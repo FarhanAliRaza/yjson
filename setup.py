@@ -1,8 +1,8 @@
-"""Build glue for pyproject.toml: compiles the Mojo extension through build.sh.
+"""Build glue for pyproject.toml: builds the extension module through build.sh.
 
-Everything declarative lives in pyproject.toml. This file only teaches setuptools
-how to produce the `yjson` extension module, which is compiled by Mojo rather
-than by a C compiler. Requires `mojo` on PATH (`uv sync --only-group mojo`).
+Everything declarative is in pyproject.toml. This file only tells setuptools
+how to make the `yjson` extension module. cargo builds it from the Rust
+sources of rust/ and the C sources of src/. The build needs `cargo` on PATH.
 """
 
 import os
@@ -17,24 +17,34 @@ from setuptools.command.build_ext import build_ext
 
 ROOT = Path(__file__).resolve().parent
 SOURCES = [
-    "src/yjson.mojo",
+    "rust/src/lib.rs",
+    "rust/src/ser.rs",
+    "rust/src/float.rs",
+    "rust/src/float_tables.rs",
+    "rust/src/decoder.rs",
     "src/python_api.c",
-    "src/decoder.mojo",
     "src/decoder_api.c",
     "src/decoder_powers.c",
     "src/layout_probe.c",
 ]
+DEPENDS = [
+    "build.sh",
+    "rust/build.rs",
+    "rust/Cargo.toml",
+    "rust/Cargo.lock",
+    "rust/.cargo/config.toml",
+    "src/decoder_api.h",
+    "src/decoder_powers.h",
+]
 
 
-class MojoBuildExt(build_ext):
-    """Runs build.sh for the interpreter doing the build and collects its outputs."""
+class CargoBuildExt(build_ext):
+    """Runs build.sh for the interpreter that does the build and collects its outputs."""
 
     def build_extension(self, ext: Extension) -> None:
-        if shutil.which(os.environ.get("MOJO", "mojo")) is None:
+        if shutil.which("cargo") is None:
             raise RuntimeError(
-                "the Mojo compiler was not found on PATH; install it with "
-                "`uv sync --only-group mojo` (or `pip install mojo==1.1.0`) and "
-                "put its bin directory on PATH, or point MOJO at the executable"
+                "cargo was not found on PATH; install a Rust toolchain (https://rustup.rs) to build yjson from source"
             )
         env = dict(os.environ, PYTHON=sys.executable)
         subprocess.run(["bash", str(ROOT / "build.sh")], check=True, cwd=ROOT, env=env)
@@ -51,6 +61,6 @@ class MojoBuildExt(build_ext):
 
 
 setup(
-    ext_modules=[Extension("yjson", sources=SOURCES, depends=["build.sh", "src/decoder_api.h", "src/decoder_powers.h"])],
-    cmdclass={"build_ext": MojoBuildExt},
+    ext_modules=[Extension("yjson", sources=SOURCES, depends=DEPENDS)],
+    cmdclass={"build_ext": CargoBuildExt},
 )

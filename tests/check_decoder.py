@@ -1,4 +1,4 @@
-"""Regression checks for the production Mojo decoder fast paths."""
+"""Regression checks for the fast paths of the parser."""
 import gc
 from pathlib import Path
 import struct

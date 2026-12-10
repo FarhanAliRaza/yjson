@@ -5,7 +5,7 @@
 [![CI](https://github.com/FarhanAliRaza/yjson/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/FarhanAliRaza/yjson/actions/workflows/ci.yml)
 
 A fast JSON library for CPython, compatible with [orjson](https://github.com/ijl/orjson). Its
-serializer and parser are written in [Mojo](https://mojolang.org).
+serializer and parser are written in [Rust](https://www.rust-lang.org).
 
 - About 1.3× faster than orjson at serializing a corpus of real-world JSON documents, and
   about 1.2× faster at parsing them.
@@ -24,8 +24,7 @@ pip install yjson
 ```
 
 Wheels are available for CPython 3.11–3.15 on x86-64 Linux with glibc 2.35 or newer
-(Ubuntu 22.04 or later), and require a CPU with AVX2. They bundle the Mojo runtime and have
-no dependencies. Releases before 0.2.0 installed the module as `mojson`.
+(Ubuntu 22.04 or later), and require a CPU with AVX2. They have no dependencies. Releases before 0.2.0 installed the module as `mojson`.
 
 ## Quickstart
 
@@ -255,6 +254,10 @@ orjson 3.12.0's test suite against yjson. The deliberate differences are:
 
 ## Performance
 
+The tables are from release 0.3.3, which had the same algorithms in Mojo. Measured against
+that release on CPython 3.13, the Rust build takes 0.60 to 1.03 times as long for `dumps`
+and 0.86 to 1.10 times as long for `loads`.
+
 ### Serialization
 
 Speedup over orjson 3.12.0 when serializing documents from the
@@ -309,7 +312,7 @@ Across the 14 corpus documents, with a schema inferred from each, slotted datacl
 
 ## How it works
 
-yjson is a CPython extension module. The serializer is written in Mojo, with a C shim for the
+yjson is a CPython extension module. The serializer is written in Rust, with a C shim for the
 Python C API. Instead of calling the C API for each value, its writers read CPython's object
 layouts directly: list and tuple items, compact integers, float bits, string data and dict
 key tables. The field offsets are probed from the target interpreter's headers at build time
@@ -320,7 +323,7 @@ and checked against live objects at import, so an unsupported interpreter fails 
 strings are escaped with a 64-byte SIMD scan. Output is written straight into the resulting
 `bytes` object.
 
-`loads` is a separate recursive-descent parser in Mojo that shares no code with the serializer.
+`loads` is a separate recursive-descent parser in Rust that shares no code with the serializer.
 It scans strings and whitespace 16 bytes at a time, builds `str` objects straight from the
 input, and caches object keys, so repeated keys share one `str` and its hash. Floats
 are parsed with the [Eisel-Lemire](https://arxiv.org/abs/2101.11408) algorithm as implemented
@@ -338,9 +341,6 @@ builds the target objects directly.
 - Once the output buffer of a `dumps` call reaches 1 MB, the result keeps that buffer, as
   orjson's does, so it can occupy up to twice its length until it is freed. Shrinking the
   buffer made glibc map fresh pages on every call.
-- On import, yjson points the bundled Mojo runtime at the running interpreter. If
-  `MOJO_PYTHON_LIBRARY` is already set, it takes precedence and must refer to that
-  interpreter.
 
 ## Contributing
 

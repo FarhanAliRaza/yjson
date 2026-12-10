@@ -5,11 +5,11 @@ build-backend = "setuptools.build_meta"
 [project]
 name = "yjson"
 version = "0.3.3"
-description = "Fast orjson-compatible JSON serializer and parser for CPython, written in Mojo"
+description = "Fast orjson-compatible JSON serializer and parser for CPython, written in Rust"
 readme = "README.md"
 requires-python = ">=3.11,<3.16"
 authors = [{ name = "Farhan Ali Raza" }]
-keywords = ["json", "orjson", "mojo", "serialization", "numpy", "simd"]
+keywords = ["json", "orjson", "rust", "serialization", "numpy", "simd"]
 classifiers = [
     "Development Status :: 3 - Alpha",
     "Intended Audience :: Developers",
@@ -39,10 +39,8 @@ Changelog = "https://github.com/FarhanAliRaza/yjson/releases"
 [dependency-groups]
 # The tests compare against orjson; NumPy exercises the array fast paths.
 test = ["orjson", "numpy"]
-# auditwheel bundles the Mojo runtime library into the wheel and sets the manylinux tag.
+# auditwheel checks the libraries that the extension links and sets the manylinux tag.
 wheel = ["auditwheel>=6.4", "patchelf"]
-# The Mojo compiler. CI installs this group into its own environment (.venv-mojo).
-mojo = ["mojo==1.1.0"]
 dev = [{ include-group = "test" }, { include-group = "wheel" }]
 
 [tool.setuptools]

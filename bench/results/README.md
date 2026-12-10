@@ -1,6 +1,6 @@
 # Local benchmark evidence
 
-The current default Mojo encoder/decoder measurements are in
+The measurements of the Mojo encoder and decoder, which the Rust build replaced, are in
 [the production migration report](mojo-default/README.md), including original and compact
 decoding, typed construction, features, Python types, NumPy, and synthetic shapes.
 The measurements below are earlier snapshots and retain their original environments.

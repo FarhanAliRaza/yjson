@@ -8,14 +8,7 @@ publishing a release.
 - x86-64 Linux with an AVX2 CPU
 - CPython 3.11–3.15 (default GIL build) with its headers, and a C compiler
 - [uv](https://docs.astral.sh/uv/)
-- Mojo 1.1, pinned in the `mojo` dependency group
-
-Install Mojo into its own environment and put it on `PATH`:
-
-```bash
-UV_PROJECT_ENVIRONMENT=.venv-mojo uv sync --only-group mojo --python 3.13
-export PATH="$PWD/.venv-mojo/bin:$PATH"
-```
+- A Rust toolchain with `cargo` ([rustup](https://rustup.rs)), stable channel
 
 ## Building
 
@@ -34,8 +27,8 @@ coexist in `build/`. The tests, examples and benchmarks import from `build/` ahe
 installed wheel; elsewhere, add `build/` to `PYTHONPATH`. The build copies the stdlib-only
 helper `_yjson_support.py` next to the `.so`, and the two must stay together.
 
-The Mojo writers read CPython object fields directly. `build.sh` probes their offsets from
-the target interpreter's headers with `src/layout_probe.c` and passes them to both
+The Rust writers read CPython object fields directly. `rust/build.rs` probes their offsets
+from the target interpreter's headers with `src/layout_probe.c` and passes them to both
 compilers; the C shim re-checks them with `_Static_assert`, and the module verifies them
 against live objects at import. Across 3.11–3.15 the layouts differ little: 3.11 has a
 longer `str` header and stores an `int`'s sign and size in `ob_size` (handled by a
@@ -44,13 +37,42 @@ compile-time variant), and 3.14 added a cached hash to tuples.
 | Variable | Effect |
 | --- | --- |
 | `PYTHON` | Interpreter to build for. |
-| `MCPU` | Target CPU, `x86-64-v3` (AVX2) by default. `x86-64-v4` adds an AVX-512 string scan; it runs only on AVX-512 CPUs and was slower on a Cascade Lake Xeon, so it is opt-in. |
-| `CC`, `MOJO` | C compiler and Mojo executables (`cc` and `mojo` by default). |
-| `YJSON_DIRECT_DICT=0` | Iterate dicts with `PyDict_Next` instead of reading their key tables, for comparison. |
+| `CC` | C compiler for the files of `src/` (`cc` by default). |
+| `RUSTFLAGS` | Replaces the flags of `rust/.cargo/config.toml`, which set `target-cpu=x86-64-v3` (AVX2). |
 
-A `.so` built this way loads the Mojo runtime libraries (`libKGENCompilerRTShared.so` and
-its dependencies) from the `mojo` package, through the RUNPATH recorded at link time.
-Published wheels bundle them instead; see *Packaging*.
+`build.sh` runs cargo in `rust/` and copies the result to `build/`. Do not run two builds at
+the same time: they share `rust/target`. The module links only `libc` and `libgcc_s`.
+
+| File | Contents |
+| --- | --- |
+| `rust/build.rs` | Runs `src/layout_probe.c` for the target interpreter and writes the offsets to `layout.rs`. Compiles `python_api.c`, `decoder_api.c` and `decoder_powers.c`. |
+| `rust/src/lib.rs` | `PyInit_yjson` and `yjson_encode`: the option bits select one writer. |
+| `rust/src/ser.rs` | The writers: strings, integers, lists, dicts, dataclasses, `datetime`, `UUID`, NumPy, and the option walker. |
+| `rust/src/float.rs` | The float writers (binary64, binary32, binary16) and the float batches. |
+| `rust/src/float_tables.rs` | The power-of-ten tables of the float writer. |
+| `rust/src/decoder.rs` | The parser: `yjson_parser_init`, `yjson_parser_loads`, `yjson_parser_loads_typed`, `yjson_parser_destroy`. |
+| `src/*.c` | The Python binding: arguments, callbacks, errors, `Fragment`, and the plans for dataclasses and `loads(type=...)`. |
+
+A `const` parameter of a writer selects one variant at compile time. `NONSTR`, `SORT`,
+`SOCKET` and `INDENT` select `OPT_NON_STR_KEYS`, `OPT_SORT_KEYS`, `dumps_socket` and
+`OPT_INDENT_2`. The compiler builds one writer for each combination that `yjson_encode` uses.
+
+With AVX2 the string scan, the float layout and the numeric batches use vector code. Without
+AVX2 the crate uses portable code: a scalar string scan, the `zmij` crate for binary64, and
+one number at a time in place of a batch. The output is the same. To build this form on
+x86-64, give cargo empty flags:
+
+```bash
+RUSTFLAGS= PYTHON=.venv-bench/bin/python ./build.sh
+```
+
+No architecture other than x86-64 has a test run yet.
+
+Run the lint before a commit. CI runs the same commands:
+
+```bash
+cd rust && cargo fmt --check && PYO3_PYTHON=../.venv-bench/bin/python cargo clippy --release -- -D warnings
+```
 
 ## Testing
 
@@ -118,26 +140,6 @@ for v in 3.11 3.12 3.13 3.14 3.15; do
 done
 ```
 
-## The Rust build
-
-`rust/` builds the same module from Rust in place of the two Mojo sources. It uses the C
-files of `src/` as they are. It needs cargo and a C compiler, and no Mojo compiler:
-
-```bash
-PYTHON=.venv-bench/bin/python rust/build.sh   # -> build/rust/yjson<EXT_SUFFIX>
-```
-
-Each check above runs on the Rust build when `build/rust` is on the module path and `build/`
-has no Mojo build:
-
-```bash
-PYTHONPATH=build/rust .venv-bench/bin/python tests/check_features.py
-```
-
-`tests/check_rust.py` and `tests/check_rust_loads.py` load the Mojo build and the Rust build
-in one process and compare them: the same bytes, the same objects and the same errors.
-[`rust/README.md`](rust/README.md) has the layout of the crate and the other commands.
-
 ## Benchmarks
 
 Build first and fetch the corpus. Every script compares against orjson;
@@ -155,7 +157,6 @@ Build first and fetch the corpus. Every script compares against orjson;
 | `bench/bench_all_libraries.py CORPUS` | msgspec, ujson, python-rapidjson, `json` and simplejson as well. |
 | `bench/bench_regression.py` | The current build against a baseline build in `build/baseline/`. |
 | `bench/c_decoder/` | The former production C parser, built separately as a benchmark baseline. |
-| `bench/mojo_decoder/` | Compares shipping `yjson.loads` with the C baseline; also has a standalone Mojo adapter for profiling and context teardown checks (see its README). |
 
 `bench_paired.py` checks that both libraries produce the same output, warms them up,
 calibrates a common batch size of at least 10 ms, and alternates their order across 40
@@ -176,21 +177,22 @@ Recorded results, with the hardware and method behind them, are in
 ## Packaging
 
 `pyproject.toml` holds the package metadata. `setup.py` only tells setuptools to compile the
-extension through `build.sh`, so `uv build` and `pip install .` work with Mojo on `PATH`.
-The `test`, `wheel` and `mojo` dependency groups are pinned in `uv.lock`.
+extension through `build.sh`, so `uv build` and `pip install .` work with cargo on `PATH`.
+The `test` and `wheel` dependency groups are pinned in `uv.lock`, and the Rust crates in
+`rust/Cargo.lock`.
 
 ```bash
 uv build --sdist
 uv build --wheel --python 3.13 --out-dir dist dist/yjson-*.tar.gz
 UV_PROJECT_ENVIRONMENT=.venv-tools uv sync --only-group wheel   # auditwheel, patchelf
-MOJO_LIB=$(.venv-mojo/bin/python -c 'import modular; print(modular.__path__[0] + "/lib")')
-PATH="$PWD/.venv-tools/bin:$PATH" auditwheel repair --ldpaths "$MOJO_LIB" \
-    --disable-isa-ext-check --wheel-dir wheelhouse dist/*.whl
+PATH="$PWD/.venv-tools/bin:$PATH" auditwheel repair --disable-isa-ext-check \
+    --wheel-dir wheelhouse dist/*.whl
 ```
 
-`auditwheel repair` copies `libKGENCompilerRTShared.so` and its dependencies into
-`yjson.libs/` and sets the `manylinux_2_35` tag, the glibc floor of the Mojo runtime.
-`--disable-isa-ext-check` is required because the extension targets x86-64-v3 by design.
+`auditwheel repair` checks the libraries that the extension links and sets the manylinux
+tag. The tag comes from the newest glibc symbol that the build uses. The wheel has no
+bundled library. `--disable-isa-ext-check` is required because the extension targets
+x86-64-v3 by design.
 
 ## Continuous integration
 
@@ -203,9 +205,7 @@ test suite, and `check_correctness.py` and `check_loads.py` on the corpus. A sep
 benchmarks against orjson on CPython 3.13 and writes the tables to the run summary; shared
 runners are noisy, so it never fails the build.
 
-The `rust` job builds the module from `rust/` for each CPython version. It compares that
-build with the Mojo wheel (`check_rust.py`, `check_rust_loads.py`) and runs the same checks
-on it. On CPython 3.13 it also runs `cargo fmt --check` and `cargo clippy`.
+The `lint` job runs `cargo fmt --check` and `cargo clippy` on the crate.
 
 ## Releasing
 
@@ -224,13 +224,12 @@ PyPI through [trusted publishing](https://docs.pypi.org/trusted-publishers/) fro
 
 | Path | Contents |
 | --- | --- |
-| `src/yjson.mojo` | The encoder: type dispatch, the writers, and module initialization. |
+| `rust/` | The Rust crate: the encoder (`ser.rs`, `float.rs`), the `loads` parser (`decoder.rs`) and module initialization (`lib.rs`). See *Building*. |
 | `src/python_api.c` | C shim: entry points, layout checks, and conversions of less common types. |
-| `src/decoder.mojo` | The production `loads` parser, including typed traversal and direct dataclass construction. |
-| `src/decoder_api.c`, `src/decoder_api.h` | CPython binding, annotation plan construction, and Python object hooks for the Mojo decoder. |
+| `src/decoder_api.c`, `src/decoder_api.h` | CPython binding, annotation plan construction, and Python object hooks for the parser. |
 | `src/decoder_powers.c`, `src/decoder_powers.h` | Power-of-five table and accessor; generated by `tools/powers_of_five.py`. |
 | `src/_yjson_support.py` | Stdlib-only helper: option constants, `Fragment`, `JSONDecodeError`, fallback conversions, and the description of annotations for `loads(type=...)`. |
-| `src/layout_probe.c` | Prints the CPython object and typed-plan offsets that `build.sh` passes to both compilers. |
+| `src/layout_probe.c` | Prints the CPython object and typed-plan offsets that `rust/build.rs` passes to both compilers. |
 | `src/yjson.pyi` | Type stubs. |
 | `tests/` | Feature and correctness checks, and orjson's test suite in `tests/suite/`. |
 | `bench/` | Benchmarks, with recorded results in `bench/results/`. |
@@ -239,15 +238,15 @@ PyPI through [trusted publishing](https://docs.pypi.org/trusted-publishers/) fro
 ## Implementation notes
 
 [`docs/decoder-notes.md`](docs/decoder-notes.md) records what was learned building the
-decoder: where decoding time goes, which techniques paid off and which did not, the Mojo port
-and what the Mojo compiler does and does not offer, the encoder's page-fault fix, and how to
-measure without being fooled by the allocator.
+decoder: where decoding time goes, which techniques paid off and which did not, the encoder's
+page-fault fix, and how to measure without being fooled by the allocator. They are from the
+time of the C and Mojo parsers, which the Rust parser replaced.
 
 ### Serializer
 
 - **Object access.** The writers read CPython object layouts directly (type pointers, list
   and tuple items, compact ints, float bits, str data), call the C API through
-  `external_call` only where needed, and write straight into a `bytes` object.
+  `extern "C"` functions only where needed, and write straight into a `bytes` object.
 - **Floats.** Żmij's shortest round-trip core (one 64×128-bit multiplication), SSE BCD digit
   conversion and `pshufb` decimal-point insertion, and 4-float batches. `float32` and
   `float16` use Żmij's binary32 variant.
@@ -278,7 +277,7 @@ The measurements behind these choices are recorded in
 
 ### Parser
 
-- **Structure.** A recursive-descent parser in `src/decoder.mojo`, independent of the
+- **Structure.** A recursive-descent parser in `rust/src/decoder.rs`, independent of the
   serializer. Strings and runs of whitespace are scanned 16 bytes at a time with SSE2; plain
   ASCII strings are copied, and anything else goes through CPython's UTF-8 decoder, which
   also validates it.

@@ -1,9 +1,11 @@
 include build.sh
 include THIRD_PARTY_NOTICES.md
 include src/yjson.pyi
-recursive-include src *.mojo *.c *.h *.py *.pyi
+recursive-include src *.c *.h *.py *.pyi
+recursive-include rust *.rs *.toml *.lock
+include rust/.cargo/config.toml
+prune rust/target
 recursive-include tests *.py
 recursive-include examples *.py
 recursive-include bench/c_decoder *.c *.sh *.md
-recursive-include bench/mojo_decoder *.c *.py *.sh *.md
 global-exclude __pycache__ *.py[cod] *.so *.o

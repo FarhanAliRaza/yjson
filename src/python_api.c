@@ -15,7 +15,6 @@
 #include <stdint.h>
 #include <math.h>
 #include <stdlib.h>
-#include <dlfcn.h>
 #include <limits.h>
 
 #if PY_VERSION_HEX < 0x030B0000 || PY_VERSION_HEX >= 0x03100000
@@ -25,10 +24,10 @@
 #error "yjson reads the default (GIL) object layouts; free-threaded builds are not supported"
 #endif
 #ifndef YJSON_TUPLE_ITEMS
-#error "build with ./build.sh, which passes the probed object layout to both compilers"
+#error "build with ./build.sh: rust/build.rs passes the probed object layout to both compilers"
 #endif
 
-/* The Mojo loops read these object fields directly. build.sh probes them from
+/* The Rust loops read these object fields directly. rust/build.rs probes them from
    the target headers (src/layout_probe.c) and passes the same values to both
    compilers; this re-check catches a mismatch between the two. */
 #define YJSON_LAYOUT(name, expr) _Static_assert((expr) == (name), #name " does not match the Python headers")
@@ -37,7 +36,7 @@ YJSON_LAYOUT(YJSON_OB_TYPE, offsetof(PyObject, ob_type));
 YJSON_LAYOUT(YJSON_OB_SIZE, offsetof(PyVarObject, ob_size));
 YJSON_LAYOUT(YJSON_TP_NAME, offsetof(PyTypeObject, tp_name));
 YJSON_LAYOUT(YJSON_TP_FLAGS, offsetof(PyTypeObject, tp_flags));
-/* datetime objects, written directly by the Mojo writer when naive or UTC */
+/* datetime objects, written directly by the Rust writer when naive or UTC */
 YJSON_LAYOUT(YJSON_DT_HASTZ, offsetof(PyDateTime_DateTime, hastzinfo));
 YJSON_LAYOUT(YJSON_DT_DATA, offsetof(PyDateTime_DateTime, data));
 YJSON_LAYOUT(YJSON_DT_TZINFO, offsetof(PyDateTime_DateTime, tzinfo));
@@ -85,7 +84,7 @@ _Static_assert(offsetof(Py_buffer, len) == 16 && offsetof(Py_buffer, itemsize) =
     && offsetof(Py_buffer, format) == 40 && offsetof(Py_buffer, shape) == 48 && offsetof(Py_buffer, strides) == 56
     && sizeof(Py_buffer) <= 128, "Py_buffer layout");
 
-/* All Python ownership and keyword parsing lives here, outside the Mojo loops. */
+/* All Python ownership and keyword parsing lives here, outside the Rust loops. */
 extern uintptr_t yjson_encode(uintptr_t, uintptr_t, uintptr_t, long);
 
 #if PY_VERSION_HEX < 0x030C0000
@@ -111,63 +110,7 @@ static int runtime_failure(const char *what) {
    confirms them against live objects of the running interpreter, including
    the str state bits and the dict key-table kind byte, which the headers do
    not expose as offsets. Runs once at import. */
-/* The Mojo runtime locates libpython by running `python3` from PATH (or
-   MOJO_PYTHON) unless MOJO_PYTHON_LIBRARY is set. Inside an extension module
-   the interpreter is already loaded, and PATH may hold no python3 or a
-   different one, so point it at the object that provides Py_GetVersion:
-   libpython3.X.so for shared builds, the executable for static ones. dlopen
-   of either returns the image that is already loaded. The path must be
-   absolute: for the executable dladdr reports argv[0], which may be relative
-   to a directory the program has since left. An empty path also works
-   (dlopen("") is the main program). */
-static void point_mojo_at_this_interpreter(void) {
-    if (getenv("MOJO_PYTHON_LIBRARY")) return;
-    Dl_info info;
-    char executable[PATH_MAX];
-    const char *path = "";
-    if (dladdr((void *)&Py_GetVersion, &info) && info.dli_fname && info.dli_fname[0] == '/') {
-        path = info.dli_fname;
-    } else if (realpath("/proc/self/exe", executable)) {
-        path = executable;
-    }
-    setenv("MOJO_PYTHON_LIBRARY", path, 0);
-}
-
-/* Starting the Mojo runtime sets MOJO_PYTHON_LIBRARY, PYTHONEXECUTABLE and
-   PYTHONPATH with setenv. Child processes inherit them, and a venv's python
-   started with PYTHONEXECUTABLE pointing at the base interpreter loses its
-   site-packages. The import snapshots them first and puts them back once the
-   runtime is up, on success and failure alike. */
-static const char *const runtime_environment[] = {"MOJO_PYTHON_LIBRARY", "PYTHONEXECUTABLE", "PYTHONPATH"};
-#define RUNTIME_ENVIRONMENT_SIZE (sizeof(runtime_environment) / sizeof(runtime_environment[0]))
-static char *saved_environment[RUNTIME_ENVIRONMENT_SIZE];
-static int environment_saved = 0;
-
-static void save_environment(void) {
-    for (size_t i = 0; i < RUNTIME_ENVIRONMENT_SIZE; i++) {
-        const char *value = getenv(runtime_environment[i]);
-        saved_environment[i] = value ? strdup(value) : NULL;
-    }
-    environment_saved = 1;
-}
-
-static void restore_environment(void) {
-    if (!environment_saved) return;
-    environment_saved = 0;
-    for (size_t i = 0; i < RUNTIME_ENVIRONMENT_SIZE; i++) {
-        if (saved_environment[i]) {
-            setenv(runtime_environment[i], saved_environment[i], 1);
-            free(saved_environment[i]);
-            saved_environment[i] = NULL;
-        } else {
-            unsetenv(runtime_environment[i]);
-        }
-    }
-}
-
 int yjson_check_runtime(void) {
-    save_environment();
-    point_mojo_at_this_interpreter();
     if ((Py_Version >> 16) != (PY_VERSION_HEX >> 16)) {
         PyErr_Format(PyExc_ImportError, "yjson was built for CPython %d.%d, not %lu.%lu",
                      PY_MAJOR_VERSION, PY_MINOR_VERSION, Py_Version >> 24, (Py_Version >> 16) & 0xFF);
@@ -234,8 +177,6 @@ done:
     return ok;
 }
 
-PyObject *yjson_null(void) { restore_environment(); return NULL; }
-
 /* The way a tzinfo type answers for its offset (see tz_offset), remembered per type. */
 #define TZ_CACHE_SIZE 4
 enum { TZ_DATETIME_METHOD = 1, TZ_PYTZ_NORMALIZE, TZ_TZINFO_METHOD, TZ_UNSUPPORTED };
@@ -246,7 +187,7 @@ typedef struct {
 
 #define DC_CACHE_SIZE 16
 
-/* How instances of one dataclass type are written. The Mojo writer reads this
+/* How instances of one dataclass type are written. The Rust writer reads this
    layout directly: kind 1 writes the instance dict (orjson's fast path: its
    order, attributes not starting with "_"); kind 2 writes `count` fields in
    declaration order, each read from its slot at `offsets[i]`, or through
@@ -307,7 +248,7 @@ static PyObject *enum_member_value(ModuleState *state, PyObject *obj) {
     return PyObject_GetAttr(obj, state->value_name);
 }
 enum { DC_DICT = 1, DC_FIELDS = 2 };
-static ModuleState *module_state;  /* the one module instance (the Mojo context is also per process) */
+static ModuleState *module_state;  /* the one module instance (the Rust context is also per process) */
 
 /* Per-call cache of dumps_socket(classify=...) answers, one per type seen. */
 #define PLAN_CACHE_SIZE 16
@@ -742,7 +683,7 @@ static PyObject *datetime_string(ModuleState *state, PyObject *obj, long option,
     return size > 0 ? PyUnicode_FromStringAndSize(text, size) : NULL;
 }
 
-/* For the Mojo writer: an aware datetime (any tzinfo) as a quoted JSON string
+/* For the Rust writer: an aware datetime (any tzinfo) as a quoted JSON string
    at dst (48 bytes reserved). Returns the length, or -1 with an error set. */
 int yjson_tz_datetime_text(uintptr_t request, uintptr_t object, char *dst) {
     Request *req = (Request *)request;
@@ -756,7 +697,7 @@ int yjson_tz_datetime_text(uintptr_t request, uintptr_t object, char *dst) {
     return size + 2;
 }
 
-/* Object addresses and layout facts the Mojo writer caches at import:
+/* Object addresses and layout facts the Rust writer caches at import:
    0 datetime type, 1 date type, 2 time type, 3 the datetime.timezone.utc
    singleton, 4 uuid.UUID, 5 the byte offset of UUID.int (0 when unknown). */
 uintptr_t yjson_special_types(int which) {
@@ -916,7 +857,7 @@ static int dataclass_kind(ModuleState *state, PyTypeObject *type) {
     return (int)plan->kind;
 }
 
-/* Called by the Mojo writer for an object no built-in writer took: the
+/* Called by the Rust writer for an object no built-in writer took: the
    dataclass plan to write it with, or 0 (with no error set). */
 uintptr_t yjson_dataclass_plan(uintptr_t object) {
     PyObject *obj = (PyObject *)object;
@@ -931,7 +872,7 @@ void yjson_unset_attribute(uintptr_t object, uintptr_t key) {
 }
 
 /* The dict to write for a dataclass instance. *is_fragment: 3 = the instance
-   dict itself, whose "_" keys the Mojo writer skips; 2 = a dict holding
+   dict itself, whose "_" keys the Rust writer skips; 2 = a dict holding
    exactly the attributes to write. */
 static PyObject *dataclass_dict(ModuleState *state, PyObject *obj, int kind, int filter, int *is_fragment) {
     *is_fragment = 2;
@@ -1361,7 +1302,7 @@ static uintptr_t convert_object(uintptr_t request_ptr, uintptr_t object, int *is
         remember_type(state, type, plain_options, stock ? PLAIN_ENUM_VALUE : PLAIN_ENUM_PROPERTY);
         return (uintptr_t)(stock ? enum_member_value(state, obj) : PyObject_GetAttr(obj, state->value_name));
     }
-    /* The Mojo writers take numeric scalars and C-contiguous arrays of the
+    /* The Rust writers take numeric scalars and C-contiguous arrays of the
        supported dtypes directly. datetime64 scalars are formatted here; an
        array they declined follows orjson's rules (default, or an error naming
        why); other numpy types (complex, timedelta64, void, ...) go to default. */
@@ -1483,7 +1424,7 @@ static PyObject *key_string(Request *request, PyObject *key) {
 
 /* Dict records: one snapshot of (key, value, key text) per entry, built by
    walking the key table directly, sorted natively when asked, with non-str
-   keys converted to text without creating Python strings. Both Mojo dict
+   keys converted to text without creating Python strings. Both Rust dict
    writers consume these. `key` and `value` are owned references; `key` is the
    original key, or a temporary str/bytes that owns the text. A negative
    length marks text that is already a complete JSON string (quoted and
@@ -1744,14 +1685,6 @@ int yjson_strict_integer(uintptr_t obj) {
     return !PyErr_Occurred();
 }
 
-void yjson_import_error(uintptr_t detail, Py_ssize_t length) {
-    if (PyErr_Occurred()) return;
-    PyObject *text = PyUnicode_DecodeUTF8((const char *)detail, length, "replace");
-    if (!text) return;
-    PyErr_Format(PyExc_ImportError, "yjson could not initialize its Mojo runtime: %U", text);
-    Py_DECREF(text);
-}
-
 void yjson_error(int code) {
     if (PyErr_Occurred()) return;
     const char *message = "Integer exceeds 64-bit range or invalid UTF-8 string";
@@ -1765,7 +1698,6 @@ void yjson_error(int code) {
 int yjson_install_loads(PyObject *module, PyObject *support);  /* src/decoder_api.c */
 
 int yjson_install(uintptr_t module_ptr, uintptr_t context) {
-    restore_environment();
     PyObject *module = (PyObject *)module_ptr;
     PyDateTime_IMPORT;
     if (!PyDateTimeAPI) return -1;

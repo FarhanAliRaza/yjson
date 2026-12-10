@@ -510,8 +510,7 @@ class Features(unittest.TestCase):
         self.assertEqual(yjson.dumps_socket({"ok": True}), b'{"ok":true}')
 
     def test_import_leaves_child_environment_unchanged(self):
-        # The Mojo runtime setenv()s PYTHONPATH/PYTHONEXECUTABLE at startup; a venv
-        # python started with them inherited loses its site-packages.
+        # The import must not change the environment: a child process inherits it.
         import subprocess
         script = (
             "import json, os, subprocess, sys\n"
@@ -522,8 +521,7 @@ class Features(unittest.TestCase):
             " capture_output=True, text=True, check=True)\n"
             "print(json.dumps([before, json.loads(child.stdout), child.stderr]))\n"
         )
-        env = {k: v for k, v in os.environ.items()
-               if k not in ("MOJO_PYTHON_LIBRARY", "PYTHONEXECUTABLE", "PYTHONPATH")}
+        env = {k: v for k, v in os.environ.items() if k not in ("PYTHONEXECUTABLE", "PYTHONPATH")}
         result = subprocess.run([sys.executable, "-c", script], capture_output=True, text=True, env=env, check=True)
         before, child, stderr = json.loads(result.stdout)
         self.assertEqual(stderr, "")

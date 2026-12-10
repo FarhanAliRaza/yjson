@@ -1,5 +1,5 @@
-//! The tables of the float writer, copied from `Z_TBL` and `EXP_TBL` of `src/yjson.mojo`.
-//! Do not edit them here: change the Mojo source and run this copy again.
+//! The tables of the float writer. `Z_TBL` has the values of `tools/zmij_pow10_table.txt`.
+//! `tools/zmij_reference.py` is the reference in Python of the algorithm that reads them.
 
 pub const ZMIN: i64 = -307;
 pub const EXP_MIN: i64 = -400;

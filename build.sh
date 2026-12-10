@@ -1,46 +1,37 @@
 #!/usr/bin/env bash
-# Builds yjson for one CPython (3.11 - 3.15, default GIL build, x86-64 with AVX2).
-# Needs Mojo 1.1:  pip install mojo
-# The output is build/yjson<EXT_SUFFIX> (e.g. yjson.cpython-313-x86_64-linux-gnu.so),
-# so builds for several interpreters can live side by side in build/.
-# YJSON_DIRECT_DICT=0 makes the dict writers call PyDict_Next instead of
-# walking the key table (for comparison only; the default is the direct walk).
-# MCPU selects the target (default x86-64-v3 = AVX2; x86-64-v4 adds AVX-512
-# string scanning). The build only runs on CPUs with the chosen features.
+# Builds yjson for one CPython (3.11 - 3.15, default GIL build).
+# Needs a Rust toolchain (cargo) and a C compiler.
+# $PYTHON selects the interpreter. The output is build/yjson<EXT_SUFFIX>
+# (for example yjson.cpython-313-x86_64-linux-gnu.so), so builds for several
+# interpreters can be side by side in build/. Do not run two builds at the
+# same time: they share rust/target.
+# rust/.cargo/config.toml sets the target CPU (x86-64-v3 = AVX2). The build
+# only runs on CPUs with those features. RUSTFLAGS replaces that setting.
 set -euo pipefail
+# $PYTHON may be a path relative to the directory of the caller.
+# The path keeps its symlinks: the link of a virtual environment selects that environment.
+case "${PYTHON:-}" in
+    "") ;;
+    */*) PYTHON_BIN="$(cd "$(dirname "$PYTHON")" && pwd)/$(basename "$PYTHON")" ;;
+    *) PYTHON_BIN="$(command -v "$PYTHON")" ;;
+esac
 cd "$(dirname "$0")"
-mkdir -p build
-PYTHON_BIN="${PYTHON:-.venv-bench/bin/python}"
-if [ ! -x "$PYTHON_BIN" ]; then PYTHON_BIN="${PYTHON:-python3}"; fi
-read -r PYTHON_INCLUDE EXT_SUFFIX PYTHON_TAG VERSION < <("$PYTHON_BIN" - <<'EOF'
-import sys, sysconfig, tomllib
+if [ -z "${PYTHON_BIN:-}" ]; then
+    PYTHON_BIN="$(command -v "$PWD/.venv-bench/bin/python" || command -v python3)"
+fi
+EXT_SUFFIX="$("$PYTHON_BIN" - <<'PY'
+import sys, sysconfig
 if not (3, 11) <= sys.version_info[:2] <= (3, 15):
     sys.exit(f"yjson supports CPython 3.11 through 3.15, not {sys.version.split()[0]}")
 if sysconfig.get_config_var("Py_GIL_DISABLED"):
     sys.exit("yjson does not support free-threaded CPython builds")
-with open("pyproject.toml", "rb") as f:
-    version = tomllib.load(f)["project"]["version"]
-print(sysconfig.get_path("include"), sysconfig.get_config_var("EXT_SUFFIX"), f"{sys.version_info[0]}.{sys.version_info[1]}", version)
-EOF
-)
-CC_BIN="${CC:-cc}"
-# Object layout the Mojo loops read, probed from this interpreter's headers.
-"$CC_BIN" -I "$PYTHON_INCLUDE" src/layout_probe.c -o build/layout_probe
-LAYOUT_C=()
-LAYOUT_MOJO=()
-while IFS='=' read -r name value; do
-    LAYOUT_C+=("-D$name=$value")
-    LAYOUT_MOJO+=(-D "$name=$value")
-done < <(build/layout_probe)
-LAYOUT_MOJO+=(-D "YJSON_DIRECT_DICT=${YJSON_DIRECT_DICT:-1}")
-OUT="build/yjson$EXT_SUFFIX"
-# yjson.__version__ comes from pyproject.toml.
-"$CC_BIN" -O3 -fPIC -Wall -Wextra -Werror "${LAYOUT_C[@]}" -DYJSON_VERSION="\"$VERSION\"" -I "$PYTHON_INCLUDE" -c src/python_api.c -o "build/python_api-$PYTHON_TAG.o"
-# C supplies the Python binding, annotation plans and generated constant table.
-"$CC_BIN" -O3 -fPIC -Wall -Wextra -Werror -I "$PYTHON_INCLUDE" -c src/decoder_api.c -o "build/decoder_api-$PYTHON_TAG.o"
-"$CC_BIN" -O3 -fPIC -Wall -Wextra -Werror -c src/decoder_powers.c -o "build/decoder_powers-$PYTHON_TAG.o"
-"${MOJO:-mojo}" build --mcpu "${MCPU:-x86-64-v3}" "${LAYOUT_MOJO[@]}" src/decoder.mojo --emit object -o "build/decoder-$PYTHON_TAG.o"
-"${MOJO:-mojo}" build --mcpu "${MCPU:-x86-64-v3}" "${LAYOUT_MOJO[@]}" src/yjson.mojo --emit shared-lib -Xlinker "$PWD/build/python_api-$PYTHON_TAG.o" -Xlinker "$PWD/build/decoder-$PYTHON_TAG.o" -Xlinker "$PWD/build/decoder_api-$PYTHON_TAG.o" -Xlinker "$PWD/build/decoder_powers-$PYTHON_TAG.o" -o "$OUT"
-cp src/_yjson_support.py build/_yjson_support.py
-cp src/yjson.pyi build/yjson.pyi
-echo "built $OUT for CPython $PYTHON_TAG"
+print(sysconfig.get_config_var("EXT_SUFFIX"))
+PY
+)"
+# cargo runs in rust/, where .cargo/config.toml is. build.rs compiles the C
+# files of src/ and reads the object layout of this interpreter.
+(cd rust && PYO3_PYTHON="$PYTHON_BIN" cargo build --release --locked)
+mkdir -p build
+cp rust/target/release/libyjson.so "build/yjson$EXT_SUFFIX"
+cp src/_yjson_support.py src/yjson.pyi build/
+echo "built build/yjson$EXT_SUFFIX"

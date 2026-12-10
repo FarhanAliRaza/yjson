@@ -1,6 +1,6 @@
-//! The writers of `src/yjson.mojo`, ported one for one.
+//! The writers of `dumps` and `dumps_socket`.
 //!
-//! A `const` parameter replaces each `comptime` parameter of the Mojo source:
+//! A `const` parameter selects each variant at compile time:
 //! `NONSTR` (OPT_NON_STR_KEYS), `SORT` (OPT_SORT_KEYS), `SOCKET`
 //! (`dumps_socket`) and `INDENT` (OPT_INDENT_2). The compiler builds one
 //! writer for each combination that `yjson_encode` uses.

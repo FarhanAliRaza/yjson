@@ -16,9 +16,6 @@ concurrency:
 
 env:
   FORCE_COLOR: "1"
-  # The interpreter the Mojo compiler is installed on, independent of the one the wheel targets.
-  # (Not MOJO_PYTHON: the Mojo runtime reads that name as a path to a Python executable.)
-  MOJO_COMPILER_PYTHON: "3.13"
 
 jobs:
   sdist:
@@ -76,20 +73,16 @@ jobs:
         with:
           name: sdist
           path: dist
-      - name: Install the Mojo compiler
-        run: |
-          UV_PROJECT_ENVIRONMENT=.venv-mojo uv sync --locked --only-group mojo --python "$MOJO_COMPILER_PYTHON"
-          echo "$PWD/.venv-mojo/bin" >> "$GITHUB_PATH"
-          echo "MOJO_LIB_DIR=$(.venv-mojo/bin/python -c 'import modular; print(modular.__path__[0] + "/lib")')" >> "$GITHUB_ENV"
-          .venv-mojo/bin/mojo --version
+      - name: Show the Rust toolchain
+        run: cargo --version && rustc --version
       - name: Build the wheel from the sdist
         run: uv build --wheel --python "${{ matrix.python }}" --out-dir dist dist/yjson-*.tar.gz
-      - name: Bundle the Mojo runtime and set the manylinux tag
+      - name: Check the linked libraries and set the manylinux tag
         # --disable-isa-ext-check: the extension requires AVX2 (x86-64-v3) by design.
         run: |
           UV_PROJECT_ENVIRONMENT=.venv-tools uv sync --locked --only-group wheel
           export PATH="$PWD/.venv-tools/bin:$PATH"
-          auditwheel repair --ldpaths "$MOJO_LIB_DIR" --disable-isa-ext-check --wheel-dir wheelhouse dist/*.whl
+          auditwheel repair --disable-isa-ext-check --wheel-dir wheelhouse dist/*.whl
           auditwheel show wheelhouse/*.whl
       - uses: actions/upload-artifact@v7
         with:
@@ -139,7 +132,7 @@ jobs:
         run: .venv/bin/python tests/check_correctness.py build/jsonexamples
       - name: loads() against orjson and float()
         run: .venv/bin/python tests/check_loads.py build/jsonexamples
-      - name: Mojo decoder fast paths
+      - name: Parser fast paths
         run: .venv/bin/python tests/check_decoder.py
       - name: loads(type=...)
         run: .venv/bin/python tests/check_typed_loads.py
@@ -153,61 +146,21 @@ jobs:
         # The intended differences are strict expected failures (tests/suite/conftest.py).
         run: .venv/bin/python -m pytest tests/suite -q -p no:cacheprovider
 
-  rust:
-    # rust/ builds the same module from Rust in place of the Mojo sources. The Mojo wheel is
-    # the reference: the two builds load in one process and must give the same results.
-    name: Rust build (CPython ${{ matrix.python }})
-    needs: [wheels, corpus]
+  lint:
+    name: Rust lint
     runs-on: ubuntu-latest
-    strategy:
-      fail-fast: false
-      matrix:
-        python: ["3.11", "3.12", "3.13", "3.14", "3.15"]
     steps:
       - uses: actions/checkout@v7
       - uses: astral-sh/setup-uv@v7
         with:
           enable-cache: true
-          python-version: ${{ matrix.python }}
-      - uses: actions/download-artifact@v8
-        with:
-          name: wheel-cp${{ matrix.python }}
-          path: wheelhouse
-      - uses: actions/download-artifact@v8
-        with:
-          name: jsonexamples
-          path: build/jsonexamples
-      - name: Install the Mojo wheel and the test dependencies
-        run: |
-          uv sync --locked --only-group test
-          uv pip install wheelhouse/*.whl -r tests/suite/requirements.txt
-      - name: Lint
-        if: matrix.python == '3.13'
+          python-version: "3.13"
+      - name: Format and clippy
+        # build.rs reads the headers of the interpreter that PYO3_PYTHON names.
         working-directory: rust
         run: |
           cargo fmt --check
-          PYO3_PYTHON="$GITHUB_WORKSPACE/.venv/bin/python" cargo clippy --release -- -D warnings
-      - name: Build the module from Rust
-        run: PYTHON=.venv/bin/python rust/build.sh
-      - name: The same results as the Mojo wheel
-        run: |
-          .venv/bin/python tests/check_rust.py build/jsonexamples
-          .venv/bin/python tests/check_rust_loads.py build/jsonexamples
-      - name: The checks of the repository on the Rust build
-        # build/ has no Mojo build here, so build/rust comes before the installed wheel.
-        env:
-          PYTHONPATH: build/rust
-        run: |
-          .venv/bin/python -c "import yjson; assert '/build/rust/' in yjson.__file__, yjson.__file__"
-          .venv/bin/python tests/check_features.py
-          .venv/bin/python tests/check_correctness.py build/jsonexamples
-          .venv/bin/python tests/check_loads.py build/jsonexamples
-          .venv/bin/python tests/check_decoder.py
-          .venv/bin/python tests/check_typed_loads.py
-          .venv/bin/python tests/check_key_cache.py
-          .venv/bin/python tests/check_mutation.py
-          .venv/bin/python examples/usage.py
-          .venv/bin/python -m pytest tests/suite -q -p no:cacheprovider
+          PYO3_PYTHON="$(uv python find 3.13)" cargo clippy --release --locked -- -D warnings
 
   benchmarks:
     name: Benchmarks (CPython 3.13, informational)
@@ -258,7 +211,7 @@ jobs:
   publish:
     name: Publish to PyPI
     if: github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v')
-    needs: [sdist, test]
+    needs: [sdist, test, lint]
     runs-on: ubuntu-latest
     environment:
       name: pypi

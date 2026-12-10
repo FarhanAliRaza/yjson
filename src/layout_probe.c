@@ -1,7 +1,7 @@
-/* Prints CPython object and decoder schema layouts read by Mojo, as shell
-   assignments. build.sh compiles this against the target interpreter's headers
+/* Prints CPython object and decoder schema layouts read by Rust, as NAME=value
+   lines. rust/build.rs compiles this against the target interpreter's headers
    and passes every value to both compilers: python_api.c re-checks them with
-   _Static_assert and the Mojo encoder/decoder consume compile-time constants. */
+   _Static_assert and the Rust encoder/decoder consume compile-time constants. */
 #define PY_SSIZE_T_CLEAN
 #define Py_BUILD_CORE 1
 #include <Python.h>

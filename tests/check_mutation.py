@@ -16,6 +16,10 @@ import json
 import os
 import subprocess
 import sys
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "build"))
+import yjson
 
 OPT_NON_STR_KEYS, OPT_SORT_KEYS, OPT_INDENT_2, OPT_PASSTHROUGH_DATACLASS, OPT_STRICT_INTEGER = 4, 32, 1, 2048, 64
 HOOK = [None]
@@ -231,8 +235,6 @@ OPTIONS = {"plain": 0, "sort": OPT_SORT_KEYS, "indent": OPT_INDENT_2, "nonstr": 
 TRIGGERS = ("tz", "enum", "getattribute", "default", "default_dc", "classify_attr", "classify_call", "socket_default")
 
 if len(sys.argv) > 1:
-    import yjson
-
     case = {c.__name__: c for c in CASES}[sys.argv[1]]
     for option in OPTIONS.values() if not sys.argv[2].startswith(("classify", "socket")) else (0,):
         case(sys.argv[2], option)

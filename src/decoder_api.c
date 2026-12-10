@@ -1,5 +1,5 @@
-/* CPython binding and compiled annotation plans for the Mojo JSON parser.
-   JSON scanning, parsing and typed traversal live entirely in decoder.mojo. */
+/* CPython binding and compiled annotation plans for the JSON parser.
+   JSON scanning, parsing and typed traversal live entirely in rust/src/decoder.rs. */
 #define PY_SSIZE_T_CLEAN
 #include "decoder_api.h"
 #include <stdio.h>
@@ -26,15 +26,15 @@ static void PyErr_SetRaisedException(PyObject *value) {
 #endif
 static const char *const MSG_UTF8 = "str is not valid UTF-8: surrogates not allowed";
 static PyObject *decode_error_type;
-extern intptr_t yjson_mojo_init(intptr_t, intptr_t, intptr_t);
-extern intptr_t yjson_mojo_loads_typed(intptr_t, intptr_t, intptr_t, intptr_t, intptr_t);
-extern void yjson_mojo_destroy(intptr_t);
+extern intptr_t yjson_parser_init(intptr_t, intptr_t, intptr_t);
+extern intptr_t yjson_parser_loads_typed(intptr_t, intptr_t, intptr_t, intptr_t, intptr_t);
+extern void yjson_parser_destroy(intptr_t);
 typedef struct { intptr_t context; } DecoderState;
 static DecoderState *decoder_state;   /* the one decoder, set when loads is installed */
 static void destroy_decoder(PyObject *capsule) {
     DecoderState *state = PyCapsule_GetPointer(capsule, "yjson.decoder");
     if (state == decoder_state) decoder_state = NULL;
-    if (state) { yjson_mojo_destroy(state->context); PyMem_Free(state); }
+    if (state) { yjson_parser_destroy(state->context); PyMem_Free(state); }
 }
 
 static inline uint64_t key_hash(const unsigned char *s, size_t n) {
@@ -371,7 +371,7 @@ static PyObject *loads(PyObject *self, PyObject *const *args, Py_ssize_t nargs, 
     }
 
     intptr_t error[4] = {0, 0, 0, 0};
-    PyObject *result = (PyObject *)yjson_mojo_loads_typed(state->context,
+    PyObject *result = (PyObject *)yjson_parser_loads_typed(state->context,
         (intptr_t)data, length, (intptr_t)plan, (intptr_t)error);
     if (!result && !PyErr_Occurred()) {
         char message[200];
@@ -416,10 +416,10 @@ int yjson_install_loads(PyObject *module, PyObject *support) {
     if (!plan_cache || !post_init_name || !type_keyword) return -1;
     DecoderState *state = PyMem_Calloc(1, sizeof(*state));
     if (!state) { PyErr_NoMemory(); return -1; }
-    state->context = yjson_mojo_init((intptr_t)Py_True, (intptr_t)Py_False, (intptr_t)Py_None);
+    state->context = yjson_parser_init((intptr_t)Py_True, (intptr_t)Py_False, (intptr_t)Py_None);
     if (!state->context) { PyMem_Free(state); PyErr_NoMemory(); return -1; }
     PyObject *capsule = PyCapsule_New(state, "yjson.decoder", destroy_decoder);
-    if (!capsule) { yjson_mojo_destroy(state->context); PyMem_Free(state); return -1; }
+    if (!capsule) { yjson_parser_destroy(state->context); PyMem_Free(state); return -1; }
     decoder_state = state;
     PyObject *module_name = PyUnicode_FromString("yjson");
     if (!module_name) { Py_DECREF(capsule); return -1; }

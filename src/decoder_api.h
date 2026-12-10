@@ -1,4 +1,4 @@
-/* CPython schema ABI consumed by decoder.mojo; offsets are probed at build time. */
+/* CPython schema ABI consumed by rust/src/decoder.rs; offsets are probed at build time. */
 #ifndef YJSON_DECODER_API_H
 #define YJSON_DECODER_API_H
 #include <Python.h>

@@ -13,5 +13,3 @@ PYTHONPATH=bench/c_decoder:build .venv-bench/bin/python -c 'import _c_decoder; p
 
 `PYTHON` selects a GIL build of CPython 3.11–3.15; `CC` selects the C compiler.
 The helper `_yjson_support.py` must be available on the Python import path.
-The [Mojo comparison runner](../mojo_decoder/README.md) checks results before
-measuring alternating batches of this baseline, shipping Mojo and orjson.

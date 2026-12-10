@@ -5,7 +5,7 @@ These notices apply to the derived portions identified below.
 ## Żmij
 
 The floating-point core, digit conversion and power-of-ten table in
-`src/yjson.mojo` and `tools/` are ported from
+`rust/src/float.rs`, `rust/src/float_tables.rs` and `tools/` are ported from
 [Żmij](https://github.com/vitaut/zmij).
 [Upstream license](https://github.com/vitaut/zmij/blob/main/LICENSE):
 
@@ -35,7 +35,7 @@ SOFTWARE.
 
 ## itoap
 
-The integer writer in `src/yjson.mojo` is ported from
+The integer writer in `rust/src/ser.rs` is ported from
 [itoap](https://github.com/Kogia-sima/itoap), version 1.0.1.
 The notice below is preserved from that crate.
 
@@ -64,7 +64,7 @@ The MIT License (MIT)
 
 ## fast_float
 
-The float parsers in `src/decoder.mojo` and `bench/c_decoder/decoder.c` (`eisel_lemire` and the eight-digit routines) and the
+The float parsers in `rust/src/decoder.rs` and `bench/c_decoder/decoder.c` (`eisel_lemire` and the eight-digit routines) and the
 power-of-five table generator `tools/powers_of_five.py` follow
 [fast_float](https://github.com/fastfloat/fast_float), which is licensed under
 the Apache License 2.0, the MIT License or the Boost Software License 1.0 at the

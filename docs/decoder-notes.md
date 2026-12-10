@@ -1,9 +1,10 @@
 # Decoder notes: what was slow, what worked, what did not
 
-The optimized Mojo parser is now the default in `src/decoder.mojo`, including
-`loads(type=...)`. The former C parser is preserved in `bench/c_decoder/` as a
-separately built baseline. Measurements below document the optimization work
-before promotion; current comparisons use shipping `yjson.loads`.
+These notes are a record of earlier work. The parser was first C code, then Mojo code.
+It is now `rust/src/decoder.rs`, a translation of the Mojo parser with the same
+algorithms. The Mojo sources and `bench/mojo_decoder/` are not in the repository now. The
+former C parser is in `bench/c_decoder/` as a separately built baseline. The measurements
+below are of the C and Mojo builds.
 
 Findings from the work that replaced `loads`, added `loads(type=...)`, ported the decoder
 to Mojo and fixed the encoder's large-output allocation. Numbers are from CPython 3.13 on
@@ -88,8 +89,7 @@ short object-field numbers for the bulk-digit check. The paired Ryzen run before
 the whitespace change put Mojo approximately level with C (1.000× C time) and at
 1.158× orjson's speed
 across the corpus. Numeric time fell 7.7% on numbers.json and 4.0% on mesh.json
-against the original native port. Current results and reproduction commands are in
-[the decoder benchmark README](../bench/mojo_decoder/README.md).
+against the original native port.
 
 Historical instruction counts were similar (37.0M vs 37.8M in the number parser on
 numbers.json). Changes to escape decoding, the whitespace bit mask, and signed

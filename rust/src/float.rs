@@ -1,4 +1,4 @@
-//! The float writer of `src/yjson.mojo`: Zmij shortest round-trip digits, then
+//! The float writer: Zmij shortest round-trip digits, then
 //! a layout built in vector registers and written with plain stores.
 //!
 //! The vector code needs x86-64 with AVX2. Other targets format floats with
