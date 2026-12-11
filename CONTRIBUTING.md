@@ -237,11 +237,6 @@ PyPI through [trusted publishing](https://docs.pypi.org/trusted-publishers/) fro
 
 ## Implementation notes
 
-[`docs/decoder-notes.md`](docs/decoder-notes.md) records what was learned building the
-decoder: where decoding time goes, which techniques paid off and which did not, the encoder's
-page-fault fix, and how to measure without being fooled by the allocator. They are from the
-time of the C and Mojo parsers, which the Rust parser replaced.
-
 ### Serializer
 
 - **Object access.** The writers read CPython object layouts directly (type pointers, list
