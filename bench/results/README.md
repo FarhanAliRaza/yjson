@@ -11,6 +11,46 @@ Absolute project paths have been normalized to relative paths in these copies;
 timing samples and hashes are preserved. Generated binaries and historical
 framework checkouts are excluded.
 
+## pydantic and jiter (yjson 0.3.3)
+
+[Raw results](pydantic-jiter.json) / [chart](pydantic-jiter.png). Measured with
+`bench/bench_pydantic.py` on an Intel Xeon at 2.30 GHz (4 shared cores), CPython 3.13.18,
+yjson 0.3.3 from PyPI, orjson 3.13.0, msgspec 0.23.0, pydantic-core 2.50.5 and jiter 0.21.0.
+pydantic serializes with `pydantic_core.to_json` and parses with `jiter.from_json`. 12 rotated
+rounds of at least 25 ms, median per call, outputs checked equal before timing.
+
+Geometric mean over the 14 documents, relative to orjson (higher is faster):
+
+| Library | dumps | loads |
+| --- | ---: | ---: |
+| yjson | 1.25× | 1.22× |
+| orjson | 1.00× | 1.00× |
+| msgspec | 0.67× | 0.88× |
+| pydantic_core.to_json / jiter | 0.35× | 0.96× |
+
+yjson is the fastest on all 28 cells. jiter runs its key cache in its default mode. Going
+through `pydantic.TypeAdapter(Any)` adds validation on top of jiter: `validate_json` drops to
+0.47× of orjson and `dump_json` is 0.36×.
+
+Milliseconds per call (lower is better):
+
+| Document | yjson dumps | orjson dumps | msgspec dumps | pydantic dumps | yjson loads | orjson loads | msgspec loads | jiter loads |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| apache_builds | 0.024 | 0.033 | 0.061 | 0.151 | 0.125 | 0.151 | 0.163 | 0.131 |
+| canada | 2.01 | 2.16 | 3.19 | 4.96 | 3.92 | 4.45 | 5.06 | 4.84 |
+| citm_catalog | 0.323 | 0.405 | 0.478 | 1.30 | 1.49 | 1.88 | 2.55 | 2.24 |
+| github_events | 0.012 | 0.018 | 0.028 | 0.066 | 0.053 | 0.060 | 0.067 | 0.056 |
+| gsoc-2018 | 0.825 | 0.841 | 1.66 | 2.65 | 2.34 | 4.41 | 3.26 | 2.67 |
+| instruments | 0.053 | 0.073 | 0.097 | 0.247 | 0.215 | 0.244 | 0.300 | 0.283 |
+| marine_ik | 2.88 | 4.05 | 5.76 | 8.70 | 6.38 | 7.28 | 7.97 | 8.04 |
+| mesh | 0.688 | 1.06 | 1.43 | 2.05 | 1.35 | 1.49 | 1.79 | 1.63 |
+| mesh.pretty | 0.699 | 0.950 | 1.42 | 2.06 | 1.88 | 2.08 | 2.43 | 2.14 |
+| numbers | 0.142 | 0.184 | 0.307 | 0.449 | 0.164 | 0.176 | 0.242 | 0.217 |
+| random | 0.350 | 0.422 | 0.501 | 1.13 | 1.13 | 1.36 | 1.50 | 1.57 |
+| twitter | 0.251 | 0.274 | 0.427 | 0.801 | 0.746 | 0.963 | 1.13 | 1.10 |
+| twitterescaped | 0.248 | 0.270 | 0.420 | 0.846 | 0.840 | 0.981 | 1.35 | 1.31 |
+| update-center | 0.375 | 0.392 | 0.645 | 1.12 | 1.16 | 1.56 | 1.36 | 1.40 |
+
 ## General serialization
 
 [Full report](general-benchmark.json) / [text summary](general-benchmark.txt).

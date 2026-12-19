@@ -281,6 +281,24 @@ cover every document, per-shape measurements, other libraries and the Reflex ben
 [CONTRIBUTING.md](https://github.com/FarhanAliRaza/yjson/blob/main/CONTRIBUTING.md#benchmarks)
 explains how to measure your own payloads.
 
+### Other libraries
+
+Geometric mean over the 14 corpus documents on CPython 3.13, relative to orjson 3.13.0
+(higher is faster). pydantic serializes with `pydantic_core.to_json` and parses with jiter.
+
+| Library | dumps | loads |
+| --- | ---: | ---: |
+| yjson 0.3.3 | 1.25× | 1.22× |
+| orjson 3.13.0 | 1.00× | 1.00× |
+| msgspec 0.23.0 | 0.67× | 0.88× |
+| pydantic-core 2.50.5 / jiter 0.21.0 | 0.35× | 0.96× |
+
+![yjson, orjson, msgspec, pydantic and jiter on every corpus document](https://raw.githubusercontent.com/FarhanAliRaza/yjson/main/bench/results/pydantic-jiter.png)
+
+Measured with `bench/bench_pydantic.py` on a shared Intel Xeon at 2.30 GHz; the
+[per-document numbers](https://github.com/FarhanAliRaza/yjson/blob/main/bench/results/README.md#pydantic-and-jiter-yjson-033)
+are in the results report.
+
 ### Parsing
 
 Parsing the same corpus, `loads` is 1.20× faster than `orjson.loads` (geometric mean over
