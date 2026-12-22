@@ -1,5 +1,5 @@
 version = 1
-revision = 3
+revision = 5
 requires-python = ">=3.11, <3.16"
 resolution-markers = [
     "python_full_version >= '3.12'",
@@ -30,7 +30,7 @@ wheels = [
 
 [[package]]
 name = "mblack"
-version = "26.6.0"
+version = "26.8.0"
 source = { registry = "https://pypi.org/simple" }
 dependencies = [
     { name = "click" },
@@ -39,12 +39,12 @@ dependencies = [
     { name = "platformdirs" },
 ]
 wheels = [
-    { url = "https://files.pythonhosted.org/packages/8d/1e/69f18cd59c58c67224f5c3fa39cc17d1adc0649a064d8806eb7c350bebce/mblack-26.6.0-py3-none-any.whl", hash = "sha256:4edda4c1bd7d75d03709280777ff3bbdeb92891568340029015fd39f213120e0", size = 164080, upload-time = "2026-09-17T15:44:28.048Z" },
+    { url = "https://files.pythonhosted.org/packages/8e/9a/078fafb67cfd05576d02d20a0fa71222de10905fd51533878da494407c5b/mblack-26.8.0-py3-none-any.whl", hash = "sha256:18df4f91d89b123b57197fa2a968c6527c4e63748da4f210eeaef128e70e0efd", size = 171077, upload-time = "2026-12-17T16:10:31.065Z" },
 ]
 
 [[package]]
 name = "mojo"
-version = "1.1.0"
+version = "1.3.0"
 source = { registry = "https://pypi.org/simple" }
 dependencies = [
     { name = "mblack" },
@@ -52,40 +52,40 @@ dependencies = [
     { name = "mojo-lldb-libs" },
 ]
 wheels = [
-    { url = "https://files.pythonhosted.org/packages/68/e9/f535cccbb05c92c92af9b45f719994dd54c78d1c9964392dc6e15a3c345d/mojo-1.1.0-py3-none-macosx_13_0_arm64.whl", hash = "sha256:b913389621a243725253872b4815f49fb98a7708d3214816de7fd6e72bf2a25d", size = 35818554, upload-time = "2026-09-17T15:45:27.923Z" },
-    { url = "https://files.pythonhosted.org/packages/22/99/ce31f21811ed70c7499ed4db6780af0c0ea51833ae7214f696977d3f451b/mojo-1.1.0-py3-none-manylinux_2_34_aarch64.whl", hash = "sha256:318d467ccdcef9caef1a77792758806672b59881f90fc2e820e71bd59de041e2", size = 47669798, upload-time = "2026-09-17T15:45:34.551Z" },
-    { url = "https://files.pythonhosted.org/packages/dd/c0/4118df04da5776700839642477bdda0b1f906a99c69c8f2f94d4aea9fef4/mojo-1.1.0-py3-none-manylinux_2_34_x86_64.whl", hash = "sha256:aa95383d960d2d7a8738117ed808df745fa5fc92d24566ac73e775a8defe832d", size = 48859714, upload-time = "2026-09-17T15:45:23.812Z" },
+    { url = "https://files.pythonhosted.org/packages/03/28/7a9e7da9043fec4813f6ade3e6e836b0fc11f81245a628345b2185076657/mojo-1.3.0-py3-none-macosx_13_0_arm64.whl", hash = "sha256:0d921a10630336f6205fba4fdfe357dbc17b4747bb989077f739d9b9cee1b0f2", size = 11228812, upload-time = "2026-12-17T16:10:52.887Z" },
+    { url = "https://files.pythonhosted.org/packages/47/23/c485399eddbe3ca52e84cb9ed1c333494504a5f14aa1fdb0b1af80000569/mojo-1.3.0-py3-none-manylinux_2_34_aarch64.whl", hash = "sha256:c526d8c55ff003acd059d06dbf1002648f924ea333aed6fe5be72c7b853186df", size = 18258146, upload-time = "2026-12-17T16:11:30.812Z" },
+    { url = "https://files.pythonhosted.org/packages/c0/5e/d60b1f8974428747167560ccefcc5b396df3c9e75231fe41568d9ace8301/mojo-1.3.0-py3-none-manylinux_2_34_x86_64.whl", hash = "sha256:aeb61885960251a8faf7d9566e0b3e12013928957f74c744a39f29f29aa95c3d", size = 19078486, upload-time = "2026-12-17T16:12:07.08Z" },
 ]
 
 [[package]]
 name = "mojo-compiler"
-version = "1.1.0"
+version = "1.3.0"
 source = { registry = "https://pypi.org/simple" }
 dependencies = [
     { name = "mojo-compiler-mojo-libs" },
 ]
 wheels = [
-    { url = "https://files.pythonhosted.org/packages/7e/47/4ee8cf2041538076d1a11bb3c2b3ed18791b52c1edec8e31ca244d841389/mojo_compiler-1.1.0-py3-none-macosx_13_0_arm64.whl", hash = "sha256:02daffdfd8fcd56ecfb74e93d2adfaf4551cbb0b384094508fd00c1d5d81cb00", size = 72376758, upload-time = "2026-09-17T15:45:39.852Z" },
-    { url = "https://files.pythonhosted.org/packages/67/1c/2c93f967615e3581b124b1b5f4af29913994199e8741736d9c08ed3d9f13/mojo_compiler-1.1.0-py3-none-manylinux_2_34_aarch64.whl", hash = "sha256:14ed7fe3570e1374a88bc8aa93dc4e9c519ea28e7f8d731ae4bf1c468d8179ec", size = 77790801, upload-time = "2026-09-17T15:44:25.242Z" },
-    { url = "https://files.pythonhosted.org/packages/e8/5e/31522e5336d63ab0fad18980cccf6c5cc2085c1a041ea3723eb916a17c08/mojo_compiler-1.1.0-py3-none-manylinux_2_34_x86_64.whl", hash = "sha256:b47442278eb39705075f23d058b38a364bd68bdaa542ad514c187cee633beab7", size = 80657416, upload-time = "2026-09-17T15:45:02.119Z" },
+    { url = "https://files.pythonhosted.org/packages/2b/ef/a29c29fa2d0e2ade8134cedd41ba1ac0a3f3d91d7eaa46f4c5126c59d493/mojo_compiler-1.3.0-py3-none-macosx_13_0_arm64.whl", hash = "sha256:47bb59a9db499bbfdb18d524a848a2fdeea8d3bb2083e63ca55a82db4048eff8", size = 68239132, upload-time = "2026-12-17T16:11:53.092Z" },
+    { url = "https://files.pythonhosted.org/packages/31/23/477b8c2d7e1c60f621f21896f7af4b2917de3cbe2636097a85de10d86ee3/mojo_compiler-1.3.0-py3-none-manylinux_2_34_aarch64.whl", hash = "sha256:c51a39d83d2aead159e0bdc60d1f482e50d735636a80734e15a3dde0eef02a58", size = 59631783, upload-time = "2026-12-17T16:12:02.016Z" },
+    { url = "https://files.pythonhosted.org/packages/ed/41/b58cfd8b30d5a51fe2ea60ae94c3302e6e2a975684857d36b46546e40374/mojo_compiler-1.3.0-py3-none-manylinux_2_34_x86_64.whl", hash = "sha256:1859a7c7a5f1e428f87f067067307901668e4a47682f9511d3e7284d0e9c0535", size = 61849023, upload-time = "2026-12-17T16:12:37.148Z" },
 ]
 
 [[package]]
 name = "mojo-compiler-mojo-libs"
-version = "1.1.0"
+version = "1.3.0"
 source = { registry = "https://pypi.org/simple" }
 wheels = [
-    { url = "https://files.pythonhosted.org/packages/83/8d/4fb2147d140b6ea688f6d256b3119d6554a3d50095d802f01bf24234bd7d/mojo_compiler_mojo_libs-1.1.0-py3-none-any.whl", hash = "sha256:dd8c5382e27fe5c1ffe0834d267f549abbffee35bf1a8d605cf24252ff95a2e6", size = 3216162, upload-time = "2026-09-17T15:45:19.27Z" },
+    { url = "https://files.pythonhosted.org/packages/4e/6b/67d6df28fb28e47c6578166feae326815cfb70b766c49ec6388396b6f726/mojo_compiler_mojo_libs-1.3.0-py3-none-any.whl", hash = "sha256:2ad093a25f83f4234d7f87ca036c8989e8f8ba85f92348bf05089f725a063287", size = 3951433, upload-time = "2026-12-17T16:11:56.346Z" },
 ]
 
 [[package]]
 name = "mojo-lldb-libs"
-version = "1.1.0"
+version = "1.3.0"
 source = { registry = "https://pypi.org/simple" }
 wheels = [
-    { url = "https://files.pythonhosted.org/packages/7b/29/1b39441a9932fc273bb689fc2246edf3ab536fd8bacb8ac46ab367f369b4/mojo_lldb_libs-1.1.0-py3-none-macosx_13_0_arm64.whl", hash = "sha256:788860810bdbabc636a18b464cb378087d98821ac4ca068d8bd52f38423eff09", size = 90694681, upload-time = "2026-09-17T15:46:24.293Z" },
-    { url = "https://files.pythonhosted.org/packages/2b/f7/ca628dab5ba5a9c5fc995d671fef1f9344d5684bd041372670a49846fbe2/mojo_lldb_libs-1.1.0-py3-none-manylinux_2_34_aarch64.whl", hash = "sha256:0bd5e3636c3444f2c88583127c8e9d9500016fe450a97096aac4ee2108325ce3", size = 90623810, upload-time = "2026-09-17T15:45:46.53Z" },
-    { url = "https://files.pythonhosted.org/packages/93/f3/abf242879fe2f26809faa351bfb52d0746c25dde78796c3c5b5443355ea5/mojo_lldb_libs-1.1.0-py3-none-manylinux_2_34_x86_64.whl", hash = "sha256:782ff566b14100634a717d5b59602e6b310f4480107e391047db31d14f3497aa", size = 93562266, upload-time = "2026-09-17T15:44:34.126Z" },
+    { url = "https://files.pythonhosted.org/packages/0e/f9/518b5266f4210246388d650f538f551094fc0ae4802d6c8160cf314c3060/mojo_lldb_libs-1.3.0-py3-none-macosx_13_0_arm64.whl", hash = "sha256:bcbf487098818a0658733cf8c32b58fdd0a8541a2cfdc63e7701fec7c2fce53b", size = 25002254, upload-time = "2026-12-17T16:11:44.008Z" },
+    { url = "https://files.pythonhosted.org/packages/0b/37/b5019af358cb891040a627ce0d94d92436d713f8c09b6b26b815a6b50126/mojo_lldb_libs-1.3.0-py3-none-manylinux_2_34_aarch64.whl", hash = "sha256:f142c1a339ab493d070862572e463d06dae7b4660b2890ad280abcefb6351f48", size = 27282235, upload-time = "2026-12-17T16:11:00.771Z" },
+    { url = "https://files.pythonhosted.org/packages/a4/0b/fb4e84297cdcde64ebf29c648064ab55b2dab080ba787339aad7a4569eac/mojo_lldb_libs-1.3.0-py3-none-manylinux_2_34_x86_64.whl", hash = "sha256:3dcc852c8bb6475bb64eafb802e3fc017471435c2b7b3690cdd5c9053b0858ac", size = 28136692, upload-time = "2026-12-17T16:12:20.219Z" },
 ]
 
 [[package]]
@@ -405,7 +405,7 @@ dev = [
     { name = "orjson" },
     { name = "patchelf" },
 ]
-mojo = [{ name = "mojo", specifier = "==1.1.0" }]
+mojo = [{ name = "mojo", specifier = "==1.3.0" }]
 test = [
     { name = "numpy" },
     { name = "orjson" },
